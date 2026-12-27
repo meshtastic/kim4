@@ -1,0 +1,34 @@
+# detekt configuration for kim4. Layered on top of detekt's default rules
+# (module.yaml sets buildUponDefaultConfig: true), so this file only
+# records the deliberate deviations.
+#
+# Formatting is owned by ktlint (which reads .editorconfig), so the
+# detekt `formatting` ruleset and line-length style checks are left to ktlint to
+# avoid two tools fighting over the same concern.
+
+style:
+  # Line length is enforced by ktlint via .editorconfig (max_line_length = 120).
+  MaxLineLength:
+    active: false
+  # The decoder is full of bit widths, offsets and opcodes that im4 defines; naming
+  # every one of them is pure noise.
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+
+complexity:
+  # One branch per opcode or algorithm of the format, in the shape of the C++ decoder
+  # this is ported from, so the two can be read side by side.
+  LongMethod:
+    active: false
+  CyclomaticComplexMethod:
+    active: false
+  NestedBlockDepth:
+    active: false
+  LongParameterList:
+    active: false
+  ComplexCondition:
+    active: false
+  TooManyFunctions:
+    active: false

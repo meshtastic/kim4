@@ -1,0 +1,20 @@
+# Auto-detect text files and normalize to LF line endings.
+* text=auto eol=lf
+
+# Binary files
+*.png    binary
+*.jpg    binary
+*.jar    binary
+*.zip    binary
+
+# cmd.exe needs CRLF to find a batch file's labels
+kotlin.bat   text eol=crlf
+
+# Keep generated output from skewing GitHub language stats
+**/build/**                      linguist-generated
+**/Im4Tables.kt                  linguist-generated
+**/ReferenceFixtures.kt          linguist-generated
+
+# Diff hints
+*.kt     diff=kotlin
+*.kts    diff=kotlin

@@ -1,0 +1,51 @@
+# Scripts
+
+`gen_tables.py` and `gen_fixtures.py` carry [jp-bennett/im4](https://github.com/jp-bennett/im4) over to
+Kotlin. Both generated files come from commit
+[`968f500e`](https://github.com/jamesarich/im4/commit/968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9), on a
+fork: im4 `b5db0f5` plus the format's limits, which are proposed in
+[im4#4](https://github.com/jp-bennett/im4/pull/4). Move the pin to im4 itself once that merges.
+
+| Script | Writes |
+| --- | --- |
+| `gen_tables.py <im4 checkout>` | `Im4Tables.kt`: palettes and text models, from the C++ decoder's tables |
+| `gen_fixtures.py <commit> <corpus dir>...` | `ReferenceFixtures.kt`: inputs, and what im4's Dart decoder makes of them |
+
+## Regenerating
+
+You need the Dart SDK. The first corpus takes several minutes and the others a few seconds.
+
+```shell
+git clone https://github.com/jamesarich/im4 && cd im4
+git checkout 968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9
+dart pub get
+dart run tool/cpp_corpus.dart build/corpus/main
+dart run tool/cpp_corpus_raster_extra.dart build/corpus/raster_extra
+dart run tool/cpp_corpus_text_extra.dart build/corpus/text_extra
+dart run tool/cpp_corpus_limits.dart build/corpus/limits
+cd ../kim4
+scripts/gen_tables.py ../im4
+scripts/gen_fixtures.py "$(git -C ../im4 rev-parse HEAD)" \
+    ../im4/build/corpus/{main,raster_extra,text_extra,limits}
+```
+
+The generators in im4 use fixed random seeds, so the same commit gives the same files. Following a newer im4
+is a deliberate change: update the commit above and commit the regenerated files with it.
+
+## Finding a difference
+
+`ReferenceCorpusTest` names the input that decodes differently, in hex. To see where the result differs, or
+to compare on inputs of your own, `Im4Dump.kt` in `kim4/test@jvm` speaks the protocol of im4's C++ `im4dump`:
+one hex document per line in, one JSON result per line out. im4's `cpp/tools/conformance.mjs` takes a script
+that starts `org.meshtastic.kim4.Im4DumpKt` in place of `im4dump`.
+
+## The rest
+
+| Script | Does |
+| --- | --- |
+| `apple-retag.sh` | Builds the XCFramework, and runs the tests as Mac Catalyst and visionOS |
+| `swift-package.sh` | Zips the XCFramework and writes the `Package.swift` that names it |
+| `js-test.sh` | Runs the Kotlin/JS tests under Node |
+| `set-version.sh` | Sets the published version from the release tag |
+| `changelog.sh` | Checks, previews and folds `changelog.d` |
+| `sync-toolchain-plugins.sh` | Vendors `plugins/` from meshtastic/kmp-toolchain |

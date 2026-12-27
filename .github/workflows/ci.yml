@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  merge_group:
+  # A manual run also saves the Toolchain caches; pull request runs only restore them.
+  workflow_dispatch:
+
+# A push to main is never canceled: it may be the one run that saves a new cache key.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The ./kotlin wrapper provisions the Toolchain and its own JDK; the setup action points its caches at one
+# directory and restores them with ~/.konan.
+
+# The job names are the checks the main ruleset requires; rename one only together with the ruleset.
+jobs:
+  # Quality gates that only need a JVM. Split out so a formatting slip fails in seconds rather than after the
+  # multiplatform build.
+  static:
+    name: Quality gate (ktlint, detekt)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the changelog tooling
+        uses: meshtastic/kmp-toolchain/actions/changelog@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          konan: false # JVM only
+
+      # plugins/ is vendored from meshtastic/kmp-toolchain: change a plugin there, then re-run the sync.
+      - name: Vendored plugins match the lock and upstream
+        run: scripts/sync-toolchain-plugins.sh --verify
+
+      # lint also refuses test names Kotlin/Native rejects (commas, parentheses).
+      - name: ktlint, license headers and detekt
+        run: ./kotlin check lint detekt -m kim4
+
+  # Cross-compiling a target is not testing it: every platform a test step names runs the im4 reference corpus on its
+  # own host. The Toolchain has no test runner for wasmWasi or androidNative, and its tvOS simulator run aborts, so
+  # those are compiled but not run.
+  linux:
+    name: "Tests (Linux: JVM, JS, Wasm, linuxX64)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      - name: Build every module
+        run: ./kotlin build
+
+      # Kover instruments JVM bytecode only: this is NOT multiplatform coverage, and the Codecov status is
+      # informational. --jvm-args reaches only the JVM tests.
+      - name: Kover agent
+        run: |
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverAgent -m kim4
+
+      - name: Tests (JVM with Kover, Wasm, linuxX64)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          title: "Linux: JVM, Wasm, linuxX64"
+          args: -m kim4 -p jvm -p wasmJs -p linuxX64 --jvm-args="$(cat build/kover/kim4.jvm-args)"
+
+      # The Toolchain links the js test executable but has no task that runs it.
+      - name: Tests (js, Node)
+        run: scripts/js-test.sh kim4
+
+      - name: Coverage report (Kover XML)
+        run: |
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do koverReport -m kim4
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: build/kover/kim4.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  # Decides whether the macOS and Windows jobs run; meshtastic/kmp-toolchain's ci-scope action has the rules. The merge queue
+  # always runs them, and a failed scope job runs them rather than skip them.
+  scope:
+    name: CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      native: ${{ steps.scope.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Decide
+        id: scope
+        uses: meshtastic/kmp-toolchain/actions/ci-scope@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          checks: |
+            Tests and ABI check (macOS)
+            Tests (Windows: mingwX64)
+
+  # Also runs the klib ABI check, which covers the 19 non-JVM targets and needs the Apple klibs only macOS builds.
+  # release.yml requires this job green on the commit it releases.
+  macos:
+    name: "Tests and ABI check (macOS)"
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.native != 'false') }}
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      # Builds every klib and links the iOS test binaries the retagged run below uses.
+      - name: Build every module
+        run: ./kotlin build
+
+      - name: ABI check
+        run: ./kotlin check abi -m kim4
+
+      - name: Tests (macOS, iOS simulator)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          title: "macOS: macosArm64, iosSimulatorArm64"
+          args: -m kim4 -p macosArm64 -p iosSimulatorArm64
+
+      # Mac Catalyst and visionOS ship as iOS slices relabeled by scripts/apple-retag.sh, so the suite runs
+      # relabeled the same way.
+      - name: Run the tests as Mac Catalyst
+        run: scripts/apple-retag.sh test catalyst
+
+      # A visionOS simulator boot takes minutes, so pull requests skip it and the merge queue runs it.
+      - name: Run the tests on a visionOS simulator
+        if: github.event_name != 'pull_request'
+        run: scripts/apple-retag.sh test visionos
+
+      # The SwiftPM package is what Swift consumers take. Its nine framework links run in the merge queue and
+      # on main, so a broken link never reaches a release; pull requests skip them.
+      - name: Build the XCFramework
+        if: github.event_name != 'pull_request'
+        run: scripts/apple-retag.sh xcframework build/swift-package/Kim4.xcframework
+
+  windows:
+    name: "Tests (Windows: mingwX64)"
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name == 'merge_group' || needs.scope.outputs.native != 'false') }}
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      - name: Tests (mingwX64)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          title: "Windows: mingwX64"
+          args: -m kim4 -p mingwX64

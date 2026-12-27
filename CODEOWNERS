@@ -1,0 +1,25 @@
+# Review routing, by individual handle.
+# See https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Catch-all
+*                            @jamesarich
+
+# The decoder, and the public API surface it exposes
+/kim4/src/                 @jamesarich
+/api/                        @jamesarich
+
+# The fixtures are the contract with im4. A change here means the decoder is checked
+# against something different.
+/kim4/test/                @jamesarich
+
+# Build, publishing & CI
+/project.yaml                @jamesarich
+/kim4/module.yaml          @jamesarich
+/kotlin                      @jamesarich
+/kotlin.bat                  @jamesarich
+/gradle/                     @jamesarich
+/plugins/                    @jamesarich
+/.github/                    @jamesarich
+
+# Security policy
+/SECURITY.md                 @jamesarich
