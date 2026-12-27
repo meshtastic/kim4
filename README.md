@@ -74,13 +74,22 @@ They're proposed for the format in [im4#4](https://github.com/jp-bennett/im4/pul
 implementation("org.meshtastic:kim4:<version>")
 ```
 
+A snapshot of an unreleased commit has its version in the summary of its
+[Snapshot run](https://github.com/meshtastic/kim4/actions/workflows/snapshot.yml), and
+it needs the snapshot repository. Central deletes a snapshot after 90 days.
+
+```kotlin
+maven("https://central.sonatype.com/repository/maven-snapshots/")
+```
+
 Android consumes the `jvm` artifact, which is Java 17 bytecode. There's no Android
 target, so building the library needs no Android SDK.
 
 Swift takes a static `Kim4.xcframework` through Swift Package Manager (SwiftPM).
 Each GitHub release attaches `Kim4.xcframework.zip` and a `Package.swift` whose
 `binaryTarget` names it by URL and checksum. Copy that `binaryTarget` into your own
-package.
+package. A Snapshot run attaches the same framework, to use as a local
+`binaryTarget(name:path:)`.
 
 ```swift
 import Kim4
