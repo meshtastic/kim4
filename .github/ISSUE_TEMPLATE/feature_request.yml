@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest an addition or change.
+title: "[feature] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        kim4 decodes im4 as [jp-bennett/im4](https://github.com/jp-bennett/im4) defines it. A change to
+        the format itself belongs there.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can't you do, or not do well?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: The API as you'd want to call it, if it's an API change.
+      render: kotlin
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Likely scope
+      options:
+        - "the decoder"
+        - "public API shape"
+        - "the Swift package"
+        - "a target or the build"
+        - "docs"
+        - "not sure"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Affirmations
+      options:
+        - label: I have searched existing issues.
+          required: true

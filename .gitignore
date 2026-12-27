@@ -1,0 +1,12 @@
+# Kotlin Toolchain
+build/
+out/
+.kotlin/
+*.class
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+__pycache__/

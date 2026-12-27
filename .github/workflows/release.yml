@@ -1,0 +1,362 @@
+name: Release
+
+# Dispatch from main with the version a merged release PR cut in CHANGELOG.md, or push its tag.
+# Every gate runs, then the upload to Central, before the tag is pushed, so a refused release leaves no tag behind.
+# A dry run rehearses the upload against a local stand-in Portal and ends with a verdict naming each gate a real
+# release would stop at.
+on:
+  push:
+    # A merged release pull request releases: CHANGELOG.md on main gains a version that has no tag yet.
+    branches: [main]
+    paths: [CHANGELOG.md]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.3.0. Empty releases the newest version in CHANGELOG.md'
+        required: false
+        type: string
+      dry_run:
+        description: 'Run every gate and build the artifacts, but tag, publish and release nothing'
+        required: false
+        type: boolean
+        default: false
+      force_upload:
+        description: 'Upload even though the GitHub Release exists (the deployment failed or was dropped in the Portal)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  # Works out the version and waits for green CI on a small runner, so the release job holds a Mac only for a
+  # version that is going out.
+  resolve:
+    name: Resolve the version and require green CI
+    runs-on: ubuntu-latest
+    # Two hours for CI, which can queue behind the org's 20-job cap.
+    timeout-minutes: 130
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # History, to find the commit a merged release PR made when the queue pushed it with others.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          newest=$(awk '/^## \[/ && $0 !~ /^## \[Unreleased\]/ { v = substr($0, 5); sub(/\].*/, "", v); print v; exit }' CHANGELOG.md)
+          # The newest first-parent commit in a range whose own diff adds the "## [V]" heading.
+          cut_commit() {
+            local c
+            for c in $(git log --first-parent --format=%H "$2" -- CHANGELOG.md); do
+              if git diff "$c^1" "$c" -- CHANGELOG.md | awk -v h="+## [$1]" 'index($0, h) == 1 { f = 1 } END { exit !f }'; then
+                echo "$c"
+                return 0
+              fi
+            done
+            return 1
+          }
+          tagged() {
+            local rc=0
+            git ls-remote --exit-code --tags origin "refs/tags/v$1" >/dev/null || rc=$?
+            case "$rc" in
+              0) return 0 ;;
+              2) return 1 ;;
+              *) echo "::error::could not list the tags on origin"; exit 1 ;;
+            esac
+          }
+          release=true
+          sha=$(git rev-parse HEAD)
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            push:tag) V="${GITHUB_REF_NAME#v}" ;;
+            push:branch)
+              # Only a push that itself adds an untagged version heading releases, so an unrelated
+              # CHANGELOG.md edit never re-releases a cut that failed earlier. A queue batch is one push.
+              case "$BEFORE" in "" | 0000000000000000000000000000000000000000) BEFORE=$(git rev-parse HEAD~1) ;; esac
+              V=$(git diff "$BEFORE" HEAD -- CHANGELOG.md | awk '/^\+## \[[0-9]/ { v = substr($0, 6); sub(/\].*/, "", v); print v; exit }')
+              if [ -z "$V" ]; then
+                V="$newest"
+                release=false
+                if tagged "$V"; then
+                  echo "::notice::this push adds no version to CHANGELOG.md; nothing to release"
+                else
+                  echo "::warning::$V is cut but not released; dispatch release.yml to retry it"
+                fi
+              elif tagged "$V"; then
+                echo "::notice::v$V is already tagged; nothing to release"
+                release=false
+              else
+                sha=$(cut_commit "$V" "$BEFORE..HEAD") || { echo "::error::no commit in this push adds ## [$V]"; exit 1; }
+              fi
+              ;;
+            *)
+              # A dispatch takes the bare version so the release job's concurrency group is canonical.
+              if [ "${REQUESTED#v}" != "$REQUESTED" ]; then
+                echo "::error::pass the version without a leading v: ${REQUESTED#v}"
+                exit 1
+              fi
+              V="${REQUESTED:-$newest}"
+              # A real retry releases the commit that cut V (its tag, if a first run got that far), never the
+              # branch head; a dry run rehearses the head.
+              if [ "$DRY_RUN" != true ]; then
+                if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+                  sha=$(git rev-list -n 1 "v$V")
+                else
+                  sha=$(cut_commit "$V" HEAD) || { echo "::error::no commit adds ## [$V] to CHANGELOG.md"; exit 1; }
+                fi
+              fi
+              ;;
+          esac
+          [ -n "$V" ] || { echo "::error::no version to release in CHANGELOG.md"; exit 1; }
+          { echo "version=$V"; echo "release=$release"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+
+      - name: Release gates
+        if: steps.version.outputs.release == 'true'
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      # CI does not run on tags, so the Apple tests this runner cannot execute are only
+      # guaranteed by those checks having passed on this exact commit, so the two macOS jobs
+      # from ci.yml are named here.
+      - name: Require green CI on the commit being released
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREEN_CI_TIMEOUT: 7200
+        run: |
+          "$RELEASE_CHECKS" green-ci "${{ steps.version.outputs.sha }}" \
+            "Tests and ABI check (macOS)"
+
+  release:
+    name: Gate, publish to Maven Central & release
+    needs: resolve
+    if: needs.resolve.outputs.release == 'true'
+    concurrency:
+      # A dry run queues apart, so it never replaces a pending real release.
+      group: release-v${{ needs.resolve.outputs.version }}${{ inputs.dry_run && '-dry-run' || '' }}
+      cancel-in-progress: false
+    # Named so the publishing secrets can move into it behind a main-only policy (plus a v* tag rule for a pushed
+    # tag); until they do it adds nothing. A dry run reads no secrets and takes none.
+    environment: ${{ inputs.dry_run != true && 'maven-central' || '' }}
+    # macOS, because the Toolchain builds Apple targets only on a Mac: on Linux `./kotlin build`
+    # skips them, and the publication would lack the Apple artifacts. The same build links the
+    # XCFramework, so one job publishes both.
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      DRY_RUN: ${{ inputs.dry_run || false }}
+      FORCE_UPLOAD: ${{ inputs.force_upload || false }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - name: Resolve version
+        id: version
+        env:
+          V: ${{ needs.resolve.outputs.version }}
+        run: echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Release from main only
+        if: env.DRY_RUN != 'true'
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF is not on main; release from main (dry_run may run anywhere)"
+            exit 1
+          fi
+
+      - name: Verify an existing tag points at this commit
+        id: sources
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          git fetch --quiet --force origin "refs/tags/v$V:refs/tags/v$V" 2>/dev/null || true
+          if git rev-parse --quiet --verify "v$V^{commit}" >/dev/null &&
+             [ "$(git rev-parse "v$V^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            if [ "$DRY_RUN" = true ]; then
+              echo "tag-taken=true" >> "$GITHUB_OUTPUT"
+              echo "::warning::v$V already exists on another commit; a real release would stop here"
+            else
+              echo "::error::v$V already exists on another commit"
+              exit 1
+            fi
+          fi
+          echo "releasing $V from $(git rev-parse --short HEAD)"
+
+      - name: Render release notes
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          NOTES=$(scripts/changelog.sh notes "$V")
+          cat > release-notes.md <<EOF
+          Decoder for im4, the Meshtastic format for vector and raster images in one packet,
+          in pure Kotlin Multiplatform with zero runtime dependencies.
+
+          \`\`\`kotlin
+          implementation("org.meshtastic:kim4:${V}")
+          \`\`\`
+
+          ${NOTES}
+          EOF
+          cat release-notes.md
+
+      - name: Release gates
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-release@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+
+      # The version comes from git describe (scripts/set-version.sh), so the tag exists locally before
+      # the build. It reaches origin only at "Push the release tag", and never on a dry run.
+      - name: Tag the release locally
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$(git rev-parse --quiet --verify "v$V^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            git tag -f -a "v$V" -m "v$V"
+          fi
+          DESCRIBED=$(git describe --tags --match 'v*' --exclude 'v*-*')
+          if [ "$DESCRIBED" != "v$V" ]; then
+            echo "::error::git describe resolves this commit to $DESCRIBED, not v$V"
+            exit 1
+          fi
+          echo "git describe: $DESCRIBED"
+          SET=$(scripts/set-version.sh)
+          if [ "$SET" != "$V" ]; then
+            echo "::error::scripts/set-version.sh set $SET, not $V"
+            exit 1
+          fi
+
+      - name: Stage publications under the runner's temp directory
+        run: echo "MAVEN_LOCAL=$RUNNER_TEMP/m2" >> "$GITHUB_ENV"
+
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          cache: false
+          maven-central-mirror: central # a release builds from Maven Central itself
+
+      - name: Build every module
+        run: ./kotlin build
+
+      - name: Test (JVM, Wasm, macOS) and API check
+        run: |
+          ./kotlin test -m kim4 -p jvm -p wasmJs -p macosArm64
+          ./kotlin check abi -m kim4
+
+      # Stages the library, runs the publication gates and, on a dry run, rehearses the upload against a local stand-in
+      # Portal. A dry run signs with a throwaway key, so it reads no secrets.
+      - name: Stage and check the Maven Central publication
+        id: maven
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-publish@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        env:
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_PASSWORD || '' }}
+        with:
+          phase: check
+          version: ${{ steps.version.outputs.version }}
+          modules: kim4
+          wasm-ids: kim4-wasm-js kim4-wasm-wasi
+          dry-run: ${{ env.DRY_RUN }}
+
+      - name: Attest the staged artifacts
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.maven.outputs.attestation }}/*
+
+      # SwiftPM takes a binaryTarget by URL and checksum, so the zip and the Package.swift naming it are
+      # attached to the release together. A dry run builds and zips them, and attests and uploads nothing.
+      - name: Build the XCFramework, zip it and write Package.swift
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: scripts/swift-package.sh "https://github.com/${{ github.repository }}/releases/download/v${V}/Kim4.xcframework.zip"
+
+      - name: Attest the zip
+        if: env.DRY_RUN != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: build/swift-package/Kim4.xcframework.zip
+
+      # publishingMode stays manual, so the upload stops at VALIDATED; once it matches the checked bundle the action
+      # publishes it through the Portal API. A version already uploaded (its GitHub Release exists, or repo1 serves it)
+      # is skipped, so a re-run is safe.
+      - name: Upload to Maven Central
+        id: upload
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-publish@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        env:
+          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_KEY || '' }}
+          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ env.DRY_RUN != 'true' && secrets.SIGNING_PASSWORD || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ env.DRY_RUN != 'true' && secrets.OSSRH_USERNAME || '' }}
+          KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ env.DRY_RUN != 'true' && secrets.OSSRH_PASSWORD || '' }}
+        with:
+          phase: upload
+          version: ${{ steps.version.outputs.version }}
+          jvm-artifact: kim4-jvm
+          dry-run: ${{ env.DRY_RUN }}
+          force-upload: ${{ env.FORCE_UPLOAD }}
+
+      - name: Push the release tag
+        if: env.DRY_RUN != 'true'
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+            echo "v$V already on origin"
+            exit 0
+          fi
+          git push origin "refs/tags/v$V"
+
+      - name: Create or update the GitHub Release
+        if: env.DRY_RUN != 'true'
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: v${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+
+      - name: Attach the Swift package to the release
+        # --clobber replaces both files on a re-run, so the manifest's checksum always names
+        # the zip next to it.
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          gh release upload "v${V}" \
+            build/swift-package/Kim4.xcframework.zip \
+            build/swift-package/Package.swift \
+            --clobber
+
+      - name: Dry-run verdict
+        if: env.DRY_RUN == 'true'
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-publish@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          phase: verdict
+          version: ${{ steps.version.outputs.version }}
+          refused: ${{ steps.maven.outputs.refused }}
+          tag-taken: ${{ steps.sources.outputs.tag-taken || false }}
