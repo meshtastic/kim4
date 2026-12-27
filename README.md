@@ -103,7 +103,7 @@ slices are the iOS binaries relabeled, and CI runs the tests on them the same wa
 
 ## Conformance
 
-The tests hold 15,000 inputs, valid and damaged, and what im4's own Dart decoder
+The tests hold 17,000 inputs, valid and damaged, and what im4's own Dart decoder
 makes of each: documents, raster layers and texts from the corpora im4 checks its
 C++ decoder with, on both sides of every limit. They're compiled into the common
 test sources, so CI runs them on `jvm`, `js`, `wasmJs`, `linuxX64`, `macosArm64`,

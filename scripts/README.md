@@ -13,7 +13,7 @@ fork: im4 `b5db0f5` plus the format's limits, which are proposed in
 
 ## Regenerating
 
-You need the Dart SDK. The first corpus takes several minutes and the others a few seconds.
+You need the Dart SDK. The two raster corpora take up to half an hour each.
 
 ```shell
 git clone https://github.com/jamesarich/im4 && cd im4
@@ -31,6 +31,9 @@ scripts/gen_fixtures.py "$(git -C ../im4 rev-parse HEAD)" \
 
 The generators in im4 use fixed random seeds, so the same commit gives the same files. Following a newer im4
 is a deliberate change: update the commit above and commit the regenerated files with it.
+
+The committed fixtures hold every 25th case of `raster_extra`, because all of it is a 15 MB source file. After a
+change to `RasterDecoder.kt`, run the JVM tests once with `gen_fixtures.py --all` and don't commit that file.
 
 ## Finding a difference
 

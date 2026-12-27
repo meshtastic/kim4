@@ -3,7 +3,7 @@
 ## The rule that matters
 
 Every change keeps `ReferenceCorpusTest` green on **every target**. It compares the
-decoder with [im4](https://github.com/jp-bennett/im4)'s own over 15,000 inputs, valid
+decoder with [im4](https://github.com/jp-bennett/im4)'s own over 17,000 inputs, valid
 and damaged. kim4 reads packets from strangers, so what it rejects matters as much as
 what it decodes.
 
