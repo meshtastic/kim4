@@ -97,8 +97,8 @@ default:
 }
 ```
 
-It covers iOS 15, macOS 12, tvOS 15, watchOS 8, Mac Catalyst 15 and visionOS 1,
-device and simulator. Kotlin/Native has no Catalyst or visionOS target, so those
+It covers iOS 15, macOS 12, tvOS 15, watchOS 9, Mac Catalyst 15 and visionOS 1,
+device and simulator; macOS and the tvOS and watchOS simulators are Apple silicon only. Kotlin/Native has no Catalyst or visionOS target, so those
 slices are the iOS binaries relabeled, and CI runs the tests on them the same way.
 
 ## Conformance

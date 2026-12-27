@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Builds the SwiftPM XCFramework from the Kotlin Toolchain's klibs, and runs the tests as Mac Catalyst
-# and visionOS. Kotlin/Native has no Mac Catalyst or visionOS target. kim4 uses only the Kotlin standard library
+# and visionOS and on the tvOS and watchOS simulators. Kotlin/Native has no Mac Catalyst or visionOS target. kim4 uses only the Kotlin standard library
 # and Foundation, so its iOS binaries run unchanged on both once relabeled: this rewrites the platform in each Mach-O's
 # LC_BUILD_VERSION (scripts/macho_platform.py) and touches nothing else.
 #
@@ -12,10 +12,10 @@
 #       macOS, tvOS, watchOS (arm64_32 and arm64) and the tvOS and watchOS simulators, plus Mac Catalyst (arm64,
 #       x86_64), visionOS and the visionOS simulator relabeled from iOS.
 #
-#   scripts/apple-retag.sh test [catalyst|visionos]
-#       After `./kotlin build` on macOS, which links the iOS test binaries. Runs the tests as Mac
-#       Catalyst arm64, Mac Catalyst x86_64 under Rosetta, and on a visionOS simulator; an argument runs only
-#       that half.
+#   scripts/apple-retag.sh test [catalyst|visionos|tvos|watchos]
+#       After `./kotlin build` on macOS, which links the test binaries. Runs the tests as Mac Catalyst
+#       arm64, Mac Catalyst x86_64 under Rosetta, and on visionOS, tvOS and watchOS simulators; an argument
+#       runs only that part.
 #
 # KONANC overrides the konanc the script finds in the Toolchain's shared cache.
 set -euo pipefail
@@ -119,7 +119,7 @@ xcframework() {
   cp -R "$iossim" "$sim"
   xcrun lipo -create "$iossim/Kim4" "$iosx64/Kim4" -output "$sim/Kim4"
 
-  # One watchOS device slice too: arm64_32 up to Series 8, arm64 from Series 9. The arm64_32
+  # One watchOS device slice too: arm64_32, and arm64 for the newest watches. The arm64_32
   # bundle has the lower minimum OS.
   local watch=$work/watchos/Kim4.framework
   mkdir -p "$(dirname "$watch")"
@@ -180,30 +180,48 @@ test_catalyst() {
   run_retagged "$tasks/_kim4_linkIosX64TestDebug/kim4_test.kexe" "$CATALYST" "$CATALYST_MIN" "Mac Catalyst x86_64" /usr/bin/arch -x86_64
 }
 
-test_visionos() {
-  local udid booted
+# Runs a command with the udid of a simulator of the given runtime appended, booting it if needed.
+on_simulator() {
+  local runtime=$1 udid booted
+  shift
   udid=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
-print(next((d["udid"] for runtime, ds in sorted(devices.items()) if "xrOS" in runtime for d in ds), ""))')
-  [ -n "$udid" ] || { echo "no visionOS simulator available - xcodebuild -downloadPlatform visionOS" >&2; exit 1; }
+print(next((d["udid"] for runtime, ds in sorted(devices.items()) if sys.argv[1] in runtime for d in ds), ""))' "$runtime")
+  [ -n "$udid" ] || { echo "no $runtime simulator available - see xcodebuild -downloadPlatform" >&2; exit 1; }
   booted=$(xcrun simctl list devices booted | grep -c "$udid" || true)
   [ "$booted" -gt 0 ] || xcrun simctl boot "$udid"
   xcrun simctl bootstatus "$udid" -b >/dev/null
-  run_retagged "$tasks/_kim4_linkIosSimulatorArm64TestDebug/kim4_test.kexe" "$XRSIM" "$XROS_MIN" "visionOS simulator" \
-    xcrun simctl spawn "$udid"
+  "$@" "$udid"
   [ "$booted" -gt 0 ] || xcrun simctl shutdown "$udid"
 }
+
+visionos_tests() {
+  run_retagged "$tasks/_kim4_linkIosSimulatorArm64TestDebug/kim4_test.kexe" "$XRSIM" "$XROS_MIN" "visionOS simulator" \
+    xcrun simctl spawn "$1"
+}
+
+# The Toolchain starts tvOS and watchOS test binaries outside a simulator, where they abort.
+native_tests() {
+  echo "== $1"
+  xcrun simctl spawn "$2" "$tasks/_kim4_link$1TestDebug/kim4_test.kexe"
+}
+
+test_visionos() { on_simulator xrOS visionos_tests; }
+test_tvos() { on_simulator tvOS native_tests TvosSimulatorArm64; }
+test_watchos() { on_simulator watchOS native_tests WatchosSimulatorArm64; }
 
 case ${1:-} in
   xcframework) xcframework "${2:-}" ;;
   test)
     case ${2:-} in
-      "") test_catalyst; test_visionos ;;
+      "") test_catalyst; test_visionos; test_tvos; test_watchos ;;
       catalyst) test_catalyst ;;
       visionos) test_visionos ;;
-      *) echo "usage: scripts/apple-retag.sh test [catalyst|visionos]" >&2; exit 2 ;;
+      tvos) test_tvos ;;
+      watchos) test_watchos ;;
+      *) echo "usage: scripts/apple-retag.sh test [catalyst|visionos|tvos|watchos]" >&2; exit 2 ;;
     esac
     ;;
-  *) echo "usage: scripts/apple-retag.sh xcframework <out.xcframework> | test [catalyst|visionos]" >&2; exit 2 ;;
+  *) echo "usage: scripts/apple-retag.sh xcframework <out.xcframework> | test [catalyst|visionos|tvos|watchos]" >&2; exit 2 ;;
 esac

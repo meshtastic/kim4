@@ -5,7 +5,7 @@
     scripts/gen_fixtures.py [--all] <im4 commit> <corpus dir>...
 
 A corpus dir holds any of documents.jsonl, raster.jsonl and text.jsonl. scripts/README.md has the
-commands that make them. The raster_extra corpus is 10 MB, so only every 25th case of it is kept unless
+commands that make them. All of raster_extra is a 15 MB source file, so only every 25th case is kept unless
 --all is given. Each case becomes, in one byte stream per kind of corpus:
 
     result     1 byte: 0 decoded, 1 invalid, 2 unsupported

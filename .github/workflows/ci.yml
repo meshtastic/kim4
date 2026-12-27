@@ -147,10 +147,13 @@ jobs:
       - name: Run the tests as Mac Catalyst
         run: scripts/apple-retag.sh test catalyst
 
-      # A visionOS simulator boot takes minutes, so pull requests skip it and the merge queue runs it.
-      - name: Run the tests on a visionOS simulator
+      # A simulator boot takes minutes, so pull requests skip these and the merge queue runs them.
+      - name: Run the tests on visionOS, tvOS and watchOS simulators
         if: github.event_name != 'pull_request'
-        run: scripts/apple-retag.sh test visionos
+        run: |
+          scripts/apple-retag.sh test visionos
+          scripts/apple-retag.sh test tvos
+          scripts/apple-retag.sh test watchos
 
       # The SwiftPM package is what Swift consumers take. Its nine framework links run in the merge queue and
       # on main, so a broken link never reaches a release; pull requests skip them.

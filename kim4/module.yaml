@@ -69,7 +69,7 @@ settings:
       notifyKlibsIo: true
     pom:
       name: kim4
-      description: Decoder for im4, the Meshtastic format for vector and raster images in one packet, in pure Kotlin Multiplatform.
+      description: Decoder for im4, the Meshtastic format for vector and raster images in one packet, in pure Kotlin Multiplatform. Ported from jp-bennett/im4, whose MIT notice is in the sources.
       url: https://github.com/meshtastic/kim4
       licenses:
         - name: GNU General Public License v3.0 or later

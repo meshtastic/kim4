@@ -30,7 +30,7 @@ import PackageDescription
 
 let package = Package(
     name: "Kim4",
-    platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15), .watchOS(.v8), .macCatalyst(.v15), .visionOS(.v1)],
+    platforms: [.iOS(.v15), .macOS(.v12), .tvOS(.v15), .watchOS(.v9), .macCatalyst(.v15), .visionOS(.v1)],
     products: [
         .library(name: "Kim4", targets: ["Kim4"]),
     ],

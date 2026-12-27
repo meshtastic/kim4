@@ -72,9 +72,10 @@ a single module, with no BOM.
   Kotlin strings because Kotlin/Native and Wasm have no filesystem in common test
   code. Cross-compiling a target isn't testing it, so CI runs the tests on `jvm`,
   `js`, `wasmJs`, `linuxX64`, `macosArm64`, `iosSimulatorArm64` and `mingwX64`,
-  plus the relabeled Catalyst and visionOS binaries. The Toolchain has no test
-  runner for wasmWasi or androidNative and its tvOS simulator run aborts; the
-  device, `iosX64`, watchOS and `linuxArm64` targets have no runner in CI.
+  plus the relabeled Catalyst and visionOS binaries and, through
+  `scripts/apple-retag.sh`, the tvOS and watchOS simulators. The Toolchain has no
+  test runner for wasmWasi or androidNative; the device, `iosX64` and `linuxArm64`
+  targets have no runner in CI.
 - **`explicitApi: strict` and an ABI check with the klib dump.** After any
   public-API change, run `./kotlin build` and then
   `./kotlin do updateAbi -m kim4` on macOS, and commit both `api/kim4.api`
