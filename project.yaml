@@ -5,6 +5,7 @@ modules:
   - plugins/dokka
   - plugins/kover
   - plugins/lint
+  - samples/im4-png
 
 plugins:
   - ./plugins/abi

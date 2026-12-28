@@ -1,5 +1,5 @@
 // Klib ABI Dump
-// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Targets: [iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
 // Alias: apple => [iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
 // Rendering settings:
 // - Signature version: 2
@@ -7,6 +7,10 @@
 // - Show declarations: true
 
 // Library unique name: <org.meshtastic:kim4>
+open annotation class org.meshtastic.kim4/ExperimentalIm4Api : kotlin/Annotation { // org.meshtastic.kim4/ExperimentalIm4Api|null[0]
+    constructor <init>() // org.meshtastic.kim4/ExperimentalIm4Api.<init>|<init>(){}[0]
+}
+
 final enum class org.meshtastic.kim4/Im4Align : kotlin/Enum<org.meshtastic.kim4/Im4Align> { // org.meshtastic.kim4/Im4Align|null[0]
     enum entry Center // org.meshtastic.kim4/Im4Align.Center|null[0]
     enum entry Left // org.meshtastic.kim4/Im4Align.Left|null[0]
@@ -17,6 +21,18 @@ final enum class org.meshtastic.kim4/Im4Align : kotlin/Enum<org.meshtastic.kim4/
 
     final fun valueOf(kotlin/String): org.meshtastic.kim4/Im4Align // org.meshtastic.kim4/Im4Align.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<org.meshtastic.kim4/Im4Align> // org.meshtastic.kim4/Im4Align.values|values#static(){}[0]
+}
+
+final enum class org.meshtastic.kim4/Im4Carrier : kotlin/Enum<org.meshtastic.kim4/Im4Carrier> { // org.meshtastic.kim4/Im4Carrier|null[0]
+    enum entry Authenticated // org.meshtastic.kim4/Im4Carrier.Authenticated|null[0]
+    enum entry Broadcast // org.meshtastic.kim4/Im4Carrier.Broadcast|null[0]
+    enum entry SignedBroadcast // org.meshtastic.kim4/Im4Carrier.SignedBroadcast|null[0]
+
+    final val entries // org.meshtastic.kim4/Im4Carrier.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.kim4/Im4Carrier> // org.meshtastic.kim4/Im4Carrier.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.kim4/Im4Carrier // org.meshtastic.kim4/Im4Carrier.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.kim4/Im4Carrier> // org.meshtastic.kim4/Im4Carrier.values|values#static(){}[0]
 }
 
 final enum class org.meshtastic.kim4/Im4FontFamily : kotlin/Enum<org.meshtastic.kim4/Im4FontFamily> { // org.meshtastic.kim4/Im4FontFamily|null[0]
@@ -31,262 +47,178 @@ final enum class org.meshtastic.kim4/Im4FontFamily : kotlin/Enum<org.meshtastic.
     final fun values(): kotlin/Array<org.meshtastic.kim4/Im4FontFamily> // org.meshtastic.kim4/Im4FontFamily.values|values#static(){}[0]
 }
 
-final enum class org.meshtastic.kim4/Im4Profile : kotlin/Enum<org.meshtastic.kim4/Im4Profile> { // org.meshtastic.kim4/Im4Profile|null[0]
-    enum entry DynamicGlobal128 // org.meshtastic.kim4/Im4Profile.DynamicGlobal128|null[0]
-    enum entry DynamicGlobal16 // org.meshtastic.kim4/Im4Profile.DynamicGlobal16|null[0]
-    enum entry DynamicGlobal256 // org.meshtastic.kim4/Im4Profile.DynamicGlobal256|null[0]
-    enum entry DynamicGlobal32 // org.meshtastic.kim4/Im4Profile.DynamicGlobal32|null[0]
-    enum entry DynamicGlobal512 // org.meshtastic.kim4/Im4Profile.DynamicGlobal512|null[0]
-    enum entry DynamicGlobal64 // org.meshtastic.kim4/Im4Profile.DynamicGlobal64|null[0]
-    enum entry DynamicGlobal8 // org.meshtastic.kim4/Im4Profile.DynamicGlobal8|null[0]
-    enum entry Grayscale16 // org.meshtastic.kim4/Im4Profile.Grayscale16|null[0]
-    enum entry Grayscale32 // org.meshtastic.kim4/Im4Profile.Grayscale32|null[0]
-    enum entry Grayscale8 // org.meshtastic.kim4/Im4Profile.Grayscale8|null[0]
-    enum entry Master16 // org.meshtastic.kim4/Im4Profile.Master16|null[0]
-    enum entry Master32 // org.meshtastic.kim4/Im4Profile.Master32|null[0]
-    enum entry Master4 // org.meshtastic.kim4/Im4Profile.Master4|null[0]
-    enum entry Master64 // org.meshtastic.kim4/Im4Profile.Master64|null[0]
-    enum entry Master8 // org.meshtastic.kim4/Im4Profile.Master8|null[0]
-    enum entry Mono // org.meshtastic.kim4/Im4Profile.Mono|null[0]
-    enum entry Rgb4096 // org.meshtastic.kim4/Im4Profile.Rgb4096|null[0]
+final enum class org.meshtastic.kim4/Im4Look : kotlin/Enum<org.meshtastic.kim4/Im4Look> { // org.meshtastic.kim4/Im4Look|null[0]
+    enum entry Automatic // org.meshtastic.kim4/Im4Look.Automatic|null[0]
+    enum entry BlackAndWhite // org.meshtastic.kim4/Im4Look.BlackAndWhite|null[0]
+    enum entry Dithered // org.meshtastic.kim4/Im4Look.Dithered|null[0]
+    enum entry Graphic // org.meshtastic.kim4/Im4Look.Graphic|null[0]
+    enum entry LineArt // org.meshtastic.kim4/Im4Look.LineArt|null[0]
+    enum entry Photo // org.meshtastic.kim4/Im4Look.Photo|null[0]
 
-    final val entries // org.meshtastic.kim4/Im4Profile.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.kim4/Im4Profile> // org.meshtastic.kim4/Im4Profile.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val entries // org.meshtastic.kim4/Im4Look.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.kim4/Im4Look> // org.meshtastic.kim4/Im4Look.entries.<get-entries>|<get-entries>#static(){}[0]
 
-    final fun argb(kotlin/Int): kotlin/Int // org.meshtastic.kim4/Im4Profile.argb|argb(kotlin.Int){}[0]
-    final fun valueOf(kotlin/String): org.meshtastic.kim4/Im4Profile // org.meshtastic.kim4/Im4Profile.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<org.meshtastic.kim4/Im4Profile> // org.meshtastic.kim4/Im4Profile.values|values#static(){}[0]
+    final fun valueOf(kotlin/String): org.meshtastic.kim4/Im4Look // org.meshtastic.kim4/Im4Look.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.kim4/Im4Look> // org.meshtastic.kim4/Im4Look.values|values#static(){}[0]
 }
 
-sealed interface org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Figure|null[0]
-    sealed interface Styled : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Figure.Styled|null[0]
-        abstract val style // org.meshtastic.kim4/Im4Figure.Styled.style|{}style[0]
-            abstract fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Styled.style.<get-style>|<get-style>(){}[0]
+abstract interface org.meshtastic.kim4/Im4PathSink { // org.meshtastic.kim4/Im4PathSink|null[0]
+    abstract fun close() // org.meshtastic.kim4/Im4PathSink.close|close(){}[0]
+    abstract fun cubicTo(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4PathSink.cubicTo|cubicTo(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    abstract fun lineTo(kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4PathSink.lineTo|lineTo(kotlin.Float;kotlin.Float){}[0]
+    abstract fun moveTo(kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4PathSink.moveTo|moveTo(kotlin.Float;kotlin.Float){}[0]
+    abstract fun quadTo(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4PathSink.quadTo|quadTo(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+}
+
+sealed interface org.meshtastic.kim4/Im4EncodeResult { // org.meshtastic.kim4/Im4EncodeResult|null[0]
+    open val closestOrNull // org.meshtastic.kim4/Im4EncodeResult.closestOrNull|{}closestOrNull[0]
+        open fun <get-closestOrNull>(): org.meshtastic.kim4/Im4Encoding? // org.meshtastic.kim4/Im4EncodeResult.closestOrNull.<get-closestOrNull>|<get-closestOrNull>(){}[0]
+    open val encodingOrNull // org.meshtastic.kim4/Im4EncodeResult.encodingOrNull|{}encodingOrNull[0]
+        open fun <get-encodingOrNull>(): org.meshtastic.kim4/Im4Encoding? // org.meshtastic.kim4/Im4EncodeResult.encodingOrNull.<get-encodingOrNull>|<get-encodingOrNull>(){}[0]
+
+    final class Encoded : org.meshtastic.kim4/Im4EncodeResult { // org.meshtastic.kim4/Im4EncodeResult.Encoded|null[0]
+        final val alternatives // org.meshtastic.kim4/Im4EncodeResult.Encoded.alternatives|{}alternatives[0]
+            final fun <get-alternatives>(): kotlin.collections/List<org.meshtastic.kim4/Im4Encoding> // org.meshtastic.kim4/Im4EncodeResult.Encoded.alternatives.<get-alternatives>|<get-alternatives>(){}[0]
+        final val encoding // org.meshtastic.kim4/Im4EncodeResult.Encoded.encoding|{}encoding[0]
+            final fun <get-encoding>(): org.meshtastic.kim4/Im4Encoding // org.meshtastic.kim4/Im4EncodeResult.Encoded.encoding.<get-encoding>|<get-encoding>(){}[0]
+        final val encodingOrNull // org.meshtastic.kim4/Im4EncodeResult.Encoded.encodingOrNull|{}encodingOrNull[0]
+            final fun <get-encodingOrNull>(): org.meshtastic.kim4/Im4Encoding // org.meshtastic.kim4/Im4EncodeResult.Encoded.encodingOrNull.<get-encodingOrNull>|<get-encodingOrNull>(){}[0]
+
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4EncodeResult.Encoded.toString|toString(){}[0]
     }
 
-    final class Area : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Area|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, kotlin/Boolean, org.meshtastic.kim4/Im4Point, org.meshtastic.kim4/Im4Point, org.meshtastic.kim4/Im4Point) // org.meshtastic.kim4/Im4Figure.Area.<init>|<init>(org.meshtastic.kim4.Im4Style;kotlin.Boolean;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point){}[0]
-
-        final val ellipse // org.meshtastic.kim4/Im4Figure.Area.ellipse|{}ellipse[0]
-            final fun <get-ellipse>(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Area.ellipse.<get-ellipse>|<get-ellipse>(){}[0]
-        final val first // org.meshtastic.kim4/Im4Figure.Area.first|{}first[0]
-            final fun <get-first>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.first.<get-first>|<get-first>(){}[0]
-        final val second // org.meshtastic.kim4/Im4Figure.Area.second|{}second[0]
-            final fun <get-second>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.second.<get-second>|<get-second>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Area.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Area.style.<get-style>|<get-style>(){}[0]
-        final val third // org.meshtastic.kim4/Im4Figure.Area.third|{}third[0]
-            final fun <get-third>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.third.<get-third>|<get-third>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Area.component1|component1(){}[0]
-        final fun component2(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Area.component2|component2(){}[0]
-        final fun component3(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.component3|component3(){}[0]
-        final fun component4(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.component4|component4(){}[0]
-        final fun component5(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Area.component5|component5(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., kotlin/Boolean = ..., org.meshtastic.kim4/Im4Point = ..., org.meshtastic.kim4/Im4Point = ..., org.meshtastic.kim4/Im4Point = ...): org.meshtastic.kim4/Im4Figure.Area // org.meshtastic.kim4/Im4Figure.Area.copy|copy(org.meshtastic.kim4.Im4Style;kotlin.Boolean;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Area.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Area.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Area.toString|toString(){}[0]
+    final class Pending : org.meshtastic.kim4/Im4EncodeResult { // org.meshtastic.kim4/Im4EncodeResult.Pending|null[0]
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4EncodeResult.Pending.toString|toString(){}[0]
     }
 
-    final class Dot : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Dot|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, org.meshtastic.kim4/Im4Point) // org.meshtastic.kim4/Im4Figure.Dot.<init>|<init>(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point){}[0]
+    final class TooBig : org.meshtastic.kim4/Im4EncodeResult { // org.meshtastic.kim4/Im4EncodeResult.TooBig|null[0]
+        final val closest // org.meshtastic.kim4/Im4EncodeResult.TooBig.closest|{}closest[0]
+            final fun <get-closest>(): org.meshtastic.kim4/Im4Encoding? // org.meshtastic.kim4/Im4EncodeResult.TooBig.closest.<get-closest>|<get-closest>(){}[0]
+        final val closestOrNull // org.meshtastic.kim4/Im4EncodeResult.TooBig.closestOrNull|{}closestOrNull[0]
+            final fun <get-closestOrNull>(): org.meshtastic.kim4/Im4Encoding? // org.meshtastic.kim4/Im4EncodeResult.TooBig.closestOrNull.<get-closestOrNull>|<get-closestOrNull>(){}[0]
 
-        final val point // org.meshtastic.kim4/Im4Figure.Dot.point|{}point[0]
-            final fun <get-point>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Dot.point.<get-point>|<get-point>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Dot.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Dot.style.<get-style>|<get-style>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Dot.component1|component1(){}[0]
-        final fun component2(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Dot.component2|component2(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., org.meshtastic.kim4/Im4Point = ...): org.meshtastic.kim4/Im4Figure.Dot // org.meshtastic.kim4/Im4Figure.Dot.copy|copy(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Dot.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Dot.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Dot.toString|toString(){}[0]
-    }
-
-    final class Group : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Group|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, kotlin.collections/List<org.meshtastic.kim4/Im4Figure.Styled>) // org.meshtastic.kim4/Im4Figure.Group.<init>|<init>(org.meshtastic.kim4.Im4Style;kotlin.collections.List<org.meshtastic.kim4.Im4Figure.Styled>){}[0]
-
-        final val figures // org.meshtastic.kim4/Im4Figure.Group.figures|{}figures[0]
-            final fun <get-figures>(): kotlin.collections/List<org.meshtastic.kim4/Im4Figure.Styled> // org.meshtastic.kim4/Im4Figure.Group.figures.<get-figures>|<get-figures>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Group.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Group.style.<get-style>|<get-style>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Group.component1|component1(){}[0]
-        final fun component2(): kotlin.collections/List<org.meshtastic.kim4/Im4Figure.Styled> // org.meshtastic.kim4/Im4Figure.Group.component2|component2(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., kotlin.collections/List<org.meshtastic.kim4/Im4Figure.Styled> = ...): org.meshtastic.kim4/Im4Figure.Group // org.meshtastic.kim4/Im4Figure.Group.copy|copy(org.meshtastic.kim4.Im4Style;kotlin.collections.List<org.meshtastic.kim4.Im4Figure.Styled>){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Group.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Group.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Group.toString|toString(){}[0]
-    }
-
-    final class Line : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Line|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, org.meshtastic.kim4/Im4Point, org.meshtastic.kim4/Im4Point) // org.meshtastic.kim4/Im4Figure.Line.<init>|<init>(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point){}[0]
-
-        final val end // org.meshtastic.kim4/Im4Figure.Line.end|{}end[0]
-            final fun <get-end>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Line.end.<get-end>|<get-end>(){}[0]
-        final val start // org.meshtastic.kim4/Im4Figure.Line.start|{}start[0]
-            final fun <get-start>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Line.start.<get-start>|<get-start>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Line.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Line.style.<get-style>|<get-style>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Line.component1|component1(){}[0]
-        final fun component2(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Line.component2|component2(){}[0]
-        final fun component3(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Line.component3|component3(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., org.meshtastic.kim4/Im4Point = ..., org.meshtastic.kim4/Im4Point = ...): org.meshtastic.kim4/Im4Figure.Line // org.meshtastic.kim4/Im4Figure.Line.copy|copy(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Line.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Line.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Line.toString|toString(){}[0]
-    }
-
-    final class Path : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Path|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, kotlin.collections/List<org.meshtastic.kim4/Im4Point>, kotlin/Boolean) // org.meshtastic.kim4/Im4Figure.Path.<init>|<init>(org.meshtastic.kim4.Im4Style;kotlin.collections.List<org.meshtastic.kim4.Im4Point>;kotlin.Boolean){}[0]
-
-        final val closed // org.meshtastic.kim4/Im4Figure.Path.closed|{}closed[0]
-            final fun <get-closed>(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Path.closed.<get-closed>|<get-closed>(){}[0]
-        final val points // org.meshtastic.kim4/Im4Figure.Path.points|{}points[0]
-            final fun <get-points>(): kotlin.collections/List<org.meshtastic.kim4/Im4Point> // org.meshtastic.kim4/Im4Figure.Path.points.<get-points>|<get-points>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Path.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Path.style.<get-style>|<get-style>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Path.component1|component1(){}[0]
-        final fun component2(): kotlin.collections/List<org.meshtastic.kim4/Im4Point> // org.meshtastic.kim4/Im4Figure.Path.component2|component2(){}[0]
-        final fun component3(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Path.component3|component3(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., kotlin.collections/List<org.meshtastic.kim4/Im4Point> = ..., kotlin/Boolean = ...): org.meshtastic.kim4/Im4Figure.Path // org.meshtastic.kim4/Im4Figure.Path.copy|copy(org.meshtastic.kim4.Im4Style;kotlin.collections.List<org.meshtastic.kim4.Im4Point>;kotlin.Boolean){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Path.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Path.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Path.toString|toString(){}[0]
-    }
-
-    final class Raster : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Figure.Raster|null[0]
-        final val height // org.meshtastic.kim4/Im4Figure.Raster.height|{}height[0]
-            final fun <get-height>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Raster.height.<get-height>|<get-height>(){}[0]
-        final val pixels // org.meshtastic.kim4/Im4Figure.Raster.pixels|{}pixels[0]
-            final fun <get-pixels>(): kotlin/IntArray // org.meshtastic.kim4/Im4Figure.Raster.pixels.<get-pixels>|<get-pixels>(){}[0]
-        final val transparent // org.meshtastic.kim4/Im4Figure.Raster.transparent|{}transparent[0]
-            final fun <get-transparent>(): kotlin/Int? // org.meshtastic.kim4/Im4Figure.Raster.transparent.<get-transparent>|<get-transparent>(){}[0]
-        final val width // org.meshtastic.kim4/Im4Figure.Raster.width|{}width[0]
-            final fun <get-width>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Raster.width.<get-width>|<get-width>(){}[0]
-        final val x // org.meshtastic.kim4/Im4Figure.Raster.x|{}x[0]
-            final fun <get-x>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Raster.x.<get-x>|<get-x>(){}[0]
-        final val y // org.meshtastic.kim4/Im4Figure.Raster.y|{}y[0]
-            final fun <get-y>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Raster.y.<get-y>|<get-y>(){}[0]
-    }
-
-    final class Text : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Text|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, org.meshtastic.kim4/Im4Point, kotlin/Int?, kotlin/Int, org.meshtastic.kim4/Im4Align, kotlin/String, org.meshtastic.kim4/Im4Font) // org.meshtastic.kim4/Im4Figure.Text.<init>|<init>(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;kotlin.Int?;kotlin.Int;org.meshtastic.kim4.Im4Align;kotlin.String;org.meshtastic.kim4.Im4Font){}[0]
-
-        final val align // org.meshtastic.kim4/Im4Figure.Text.align|{}align[0]
-            final fun <get-align>(): org.meshtastic.kim4/Im4Align // org.meshtastic.kim4/Im4Figure.Text.align.<get-align>|<get-align>(){}[0]
-        final val font // org.meshtastic.kim4/Im4Figure.Text.font|{}font[0]
-            final fun <get-font>(): org.meshtastic.kim4/Im4Font // org.meshtastic.kim4/Im4Figure.Text.font.<get-font>|<get-font>(){}[0]
-        final val fontSize // org.meshtastic.kim4/Im4Figure.Text.fontSize|{}fontSize[0]
-            final fun <get-fontSize>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Text.fontSize.<get-fontSize>|<get-fontSize>(){}[0]
-        final val origin // org.meshtastic.kim4/Im4Figure.Text.origin|{}origin[0]
-            final fun <get-origin>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Text.origin.<get-origin>|<get-origin>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Text.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Text.style.<get-style>|<get-style>(){}[0]
-        final val text // org.meshtastic.kim4/Im4Figure.Text.text|{}text[0]
-            final fun <get-text>(): kotlin/String // org.meshtastic.kim4/Im4Figure.Text.text.<get-text>|<get-text>(){}[0]
-        final val width // org.meshtastic.kim4/Im4Figure.Text.width|{}width[0]
-            final fun <get-width>(): kotlin/Int? // org.meshtastic.kim4/Im4Figure.Text.width.<get-width>|<get-width>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Text.component1|component1(){}[0]
-        final fun component2(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Text.component2|component2(){}[0]
-        final fun component3(): kotlin/Int? // org.meshtastic.kim4/Im4Figure.Text.component3|component3(){}[0]
-        final fun component4(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Text.component4|component4(){}[0]
-        final fun component5(): org.meshtastic.kim4/Im4Align // org.meshtastic.kim4/Im4Figure.Text.component5|component5(){}[0]
-        final fun component6(): kotlin/String // org.meshtastic.kim4/Im4Figure.Text.component6|component6(){}[0]
-        final fun component7(): org.meshtastic.kim4/Im4Font // org.meshtastic.kim4/Im4Figure.Text.component7|component7(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., org.meshtastic.kim4/Im4Point = ..., kotlin/Int? = ..., kotlin/Int = ..., org.meshtastic.kim4/Im4Align = ..., kotlin/String = ..., org.meshtastic.kim4/Im4Font = ...): org.meshtastic.kim4/Im4Figure.Text // org.meshtastic.kim4/Im4Figure.Text.copy|copy(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;kotlin.Int?;kotlin.Int;org.meshtastic.kim4.Im4Align;kotlin.String;org.meshtastic.kim4.Im4Font){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Text.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Text.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Text.toString|toString(){}[0]
-    }
-
-    final class Wave : org.meshtastic.kim4/Im4Figure.Styled { // org.meshtastic.kim4/Im4Figure.Wave|null[0]
-        constructor <init>(org.meshtastic.kim4/Im4Style, org.meshtastic.kim4/Im4Point, org.meshtastic.kim4/Im4Point, kotlin/Int, kotlin/Boolean) // org.meshtastic.kim4/Im4Figure.Wave.<init>|<init>(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point;kotlin.Int;kotlin.Boolean){}[0]
-
-        final val closed // org.meshtastic.kim4/Im4Figure.Wave.closed|{}closed[0]
-            final fun <get-closed>(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Wave.closed.<get-closed>|<get-closed>(){}[0]
-        final val depth // org.meshtastic.kim4/Im4Figure.Wave.depth|{}depth[0]
-            final fun <get-depth>(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Wave.depth.<get-depth>|<get-depth>(){}[0]
-        final val end // org.meshtastic.kim4/Im4Figure.Wave.end|{}end[0]
-            final fun <get-end>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Wave.end.<get-end>|<get-end>(){}[0]
-        final val start // org.meshtastic.kim4/Im4Figure.Wave.start|{}start[0]
-            final fun <get-start>(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Wave.start.<get-start>|<get-start>(){}[0]
-        final val style // org.meshtastic.kim4/Im4Figure.Wave.style|{}style[0]
-            final fun <get-style>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Wave.style.<get-style>|<get-style>(){}[0]
-
-        final fun component1(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Figure.Wave.component1|component1(){}[0]
-        final fun component2(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Wave.component2|component2(){}[0]
-        final fun component3(): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Figure.Wave.component3|component3(){}[0]
-        final fun component4(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Wave.component4|component4(){}[0]
-        final fun component5(): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Wave.component5|component5(){}[0]
-        final fun copy(org.meshtastic.kim4/Im4Style = ..., org.meshtastic.kim4/Im4Point = ..., org.meshtastic.kim4/Im4Point = ..., kotlin/Int = ..., kotlin/Boolean = ...): org.meshtastic.kim4/Im4Figure.Wave // org.meshtastic.kim4/Im4Figure.Wave.copy|copy(org.meshtastic.kim4.Im4Style;org.meshtastic.kim4.Im4Point;org.meshtastic.kim4.Im4Point;kotlin.Int;kotlin.Boolean){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Figure.Wave.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Figure.Wave.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Figure.Wave.toString|toString(){}[0]
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4EncodeResult.TooBig.toString|toString(){}[0]
     }
 }
+
+sealed interface org.meshtastic.kim4/Im4Figure // org.meshtastic.kim4/Im4Figure|null[0]
 
 sealed interface org.meshtastic.kim4/Im4Result { // org.meshtastic.kim4/Im4Result|null[0]
+    open val documentOrNull // org.meshtastic.kim4/Im4Result.documentOrNull|{}documentOrNull[0]
+        open fun <get-documentOrNull>(): org.meshtastic.kim4/Im4Document? // org.meshtastic.kim4/Im4Result.documentOrNull.<get-documentOrNull>|<get-documentOrNull>(){}[0]
+
     final class Decoded : org.meshtastic.kim4/Im4Result { // org.meshtastic.kim4/Im4Result.Decoded|null[0]
         final val document // org.meshtastic.kim4/Im4Result.Decoded.document|{}document[0]
             final fun <get-document>(): org.meshtastic.kim4/Im4Document // org.meshtastic.kim4/Im4Result.Decoded.document.<get-document>|<get-document>(){}[0]
+        final val documentOrNull // org.meshtastic.kim4/Im4Result.Decoded.documentOrNull|{}documentOrNull[0]
+            final fun <get-documentOrNull>(): org.meshtastic.kim4/Im4Document // org.meshtastic.kim4/Im4Result.Decoded.documentOrNull.<get-documentOrNull>|<get-documentOrNull>(){}[0]
+
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Result.Decoded.toString|toString(){}[0]
     }
 
     final class Invalid : org.meshtastic.kim4/Im4Result { // org.meshtastic.kim4/Im4Result.Invalid|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.kim4/Im4Result.Invalid.<init>|<init>(kotlin.String){}[0]
+
         final val reason // org.meshtastic.kim4/Im4Result.Invalid.reason|{}reason[0]
             final fun <get-reason>(): kotlin/String // org.meshtastic.kim4/Im4Result.Invalid.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Result.Invalid.toString|toString(){}[0]
     }
 
     final class Unsupported : org.meshtastic.kim4/Im4Result { // org.meshtastic.kim4/Im4Result.Unsupported|null[0]
+        constructor <init>(kotlin/String) // org.meshtastic.kim4/Im4Result.Unsupported.<init>|<init>(kotlin.String){}[0]
+
         final val reason // org.meshtastic.kim4/Im4Result.Unsupported.reason|{}reason[0]
             final fun <get-reason>(): kotlin/String // org.meshtastic.kim4/Im4Result.Unsupported.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Result.Unsupported.toString|toString(){}[0]
     }
 }
 
+final class org.meshtastic.kim4/Im4Bounds { // org.meshtastic.kim4/Im4Bounds|null[0]
+    final val bottom // org.meshtastic.kim4/Im4Bounds.bottom|{}bottom[0]
+        final fun <get-bottom>(): kotlin/Float // org.meshtastic.kim4/Im4Bounds.bottom.<get-bottom>|<get-bottom>(){}[0]
+    final val left // org.meshtastic.kim4/Im4Bounds.left|{}left[0]
+        final fun <get-left>(): kotlin/Float // org.meshtastic.kim4/Im4Bounds.left.<get-left>|<get-left>(){}[0]
+    final val right // org.meshtastic.kim4/Im4Bounds.right|{}right[0]
+        final fun <get-right>(): kotlin/Float // org.meshtastic.kim4/Im4Bounds.right.<get-right>|<get-right>(){}[0]
+    final val top // org.meshtastic.kim4/Im4Bounds.top|{}top[0]
+        final fun <get-top>(): kotlin/Float // org.meshtastic.kim4/Im4Bounds.top.<get-top>|<get-top>(){}[0]
+
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Bounds.toString|toString(){}[0]
+}
+
 final class org.meshtastic.kim4/Im4Document { // org.meshtastic.kim4/Im4Document|null[0]
-    final val background // org.meshtastic.kim4/Im4Document.background|{}background[0]
-        final fun <get-background>(): kotlin/Int? // org.meshtastic.kim4/Im4Document.background.<get-background>|<get-background>(){}[0]
+    final val backgroundArgb // org.meshtastic.kim4/Im4Document.backgroundArgb|{}backgroundArgb[0]
+        final fun <get-backgroundArgb>(): kotlin/Int // org.meshtastic.kim4/Im4Document.backgroundArgb.<get-backgroundArgb>|<get-backgroundArgb>(){}[0]
+    final val baseId // org.meshtastic.kim4/Im4Document.baseId|{}baseId[0]
+        final fun <get-baseId>(): kotlin/Int // org.meshtastic.kim4/Im4Document.baseId.<get-baseId>|<get-baseId>(){}[0]
     final val figures // org.meshtastic.kim4/Im4Document.figures|{}figures[0]
         final fun <get-figures>(): kotlin.collections/List<org.meshtastic.kim4/Im4Figure> // org.meshtastic.kim4/Im4Document.figures.<get-figures>|<get-figures>(){}[0]
     final val height // org.meshtastic.kim4/Im4Document.height|{}height[0]
         final fun <get-height>(): kotlin/Int // org.meshtastic.kim4/Im4Document.height.<get-height>|<get-height>(){}[0]
-    final val initialStyle // org.meshtastic.kim4/Im4Document.initialStyle|{}initialStyle[0]
-        final fun <get-initialStyle>(): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Document.initialStyle.<get-initialStyle>|<get-initialStyle>(){}[0]
-    final val palette // org.meshtastic.kim4/Im4Document.palette|{}palette[0]
-        final fun <get-palette>(): kotlin.collections/List<kotlin/Int> // org.meshtastic.kim4/Im4Document.palette.<get-palette>|<get-palette>(){}[0]
-    final val profile // org.meshtastic.kim4/Im4Document.profile|{}profile[0]
-        final fun <get-profile>(): org.meshtastic.kim4/Im4Profile // org.meshtastic.kim4/Im4Document.profile.<get-profile>|<get-profile>(){}[0]
+    final val texts // org.meshtastic.kim4/Im4Document.texts|{}texts[0]
+        final fun <get-texts>(): kotlin.collections/List<kotlin/String> // org.meshtastic.kim4/Im4Document.texts.<get-texts>|<get-texts>(){}[0]
     final val width // org.meshtastic.kim4/Im4Document.width|{}width[0]
         final fun <get-width>(): kotlin/Int // org.meshtastic.kim4/Im4Document.width.<get-width>|<get-width>(){}[0]
+
+    final fun mapBoundsOrNull(kotlin/Int, kotlin/Int, kotlin/Int): org.meshtastic.kim4/Im4MapBounds? // org.meshtastic.kim4/Im4Document.mapBoundsOrNull|mapBoundsOrNull(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Document.toString|toString(){}[0]
 }
 
-final class org.meshtastic.kim4/Im4Font { // org.meshtastic.kim4/Im4Font|null[0]
-    constructor <init>(org.meshtastic.kim4/Im4FontFamily = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // org.meshtastic.kim4/Im4Font.<init>|<init>(org.meshtastic.kim4.Im4FontFamily;kotlin.Boolean;kotlin.Boolean){}[0]
+final class org.meshtastic.kim4/Im4EncodeOptions { // org.meshtastic.kim4/Im4EncodeOptions|null[0]
+    final val hasBase // org.meshtastic.kim4/Im4EncodeOptions.hasBase|{}hasBase[0]
+        final fun <get-hasBase>(): kotlin/Boolean // org.meshtastic.kim4/Im4EncodeOptions.hasBase.<get-hasBase>|<get-hasBase>(){}[0]
+    final val look // org.meshtastic.kim4/Im4EncodeOptions.look|{}look[0]
+        final fun <get-look>(): org.meshtastic.kim4/Im4Look // org.meshtastic.kim4/Im4EncodeOptions.look.<get-look>|<get-look>(){}[0]
+    final val maxBytes // org.meshtastic.kim4/Im4EncodeOptions.maxBytes|{}maxBytes[0]
+        final fun <get-maxBytes>(): kotlin/Int // org.meshtastic.kim4/Im4EncodeOptions.maxBytes.<get-maxBytes>|<get-maxBytes>(){}[0]
+    final val photoColors // org.meshtastic.kim4/Im4EncodeOptions.photoColors|{}photoColors[0]
+        final fun <get-photoColors>(): kotlin/Int // org.meshtastic.kim4/Im4EncodeOptions.photoColors.<get-photoColors>|<get-photoColors>(){}[0]
 
-    final val bold // org.meshtastic.kim4/Im4Font.bold|{}bold[0]
-        final fun <get-bold>(): kotlin/Boolean // org.meshtastic.kim4/Im4Font.bold.<get-bold>|<get-bold>(){}[0]
-    final val family // org.meshtastic.kim4/Im4Font.family|{}family[0]
-        final fun <get-family>(): org.meshtastic.kim4/Im4FontFamily // org.meshtastic.kim4/Im4Font.family.<get-family>|<get-family>(){}[0]
-    final val italic // org.meshtastic.kim4/Im4Font.italic|{}italic[0]
-        final fun <get-italic>(): kotlin/Boolean // org.meshtastic.kim4/Im4Font.italic.<get-italic>|<get-italic>(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4EncodeOptions.toString|toString(){}[0]
+}
 
-    final fun component1(): org.meshtastic.kim4/Im4FontFamily // org.meshtastic.kim4/Im4Font.component1|component1(){}[0]
-    final fun component2(): kotlin/Boolean // org.meshtastic.kim4/Im4Font.component2|component2(){}[0]
-    final fun component3(): kotlin/Boolean // org.meshtastic.kim4/Im4Font.component3|component3(){}[0]
-    final fun copy(org.meshtastic.kim4/Im4FontFamily = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): org.meshtastic.kim4/Im4Font // org.meshtastic.kim4/Im4Font.copy|copy(org.meshtastic.kim4.Im4FontFamily;kotlin.Boolean;kotlin.Boolean){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Font.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Font.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Font.toString|toString(){}[0]
+final class org.meshtastic.kim4/Im4EncodeOptionsBuilder { // org.meshtastic.kim4/Im4EncodeOptionsBuilder|null[0]
+    constructor <init>(kotlin/Int) // org.meshtastic.kim4/Im4EncodeOptionsBuilder.<init>|<init>(kotlin.Int){}[0]
+
+    final fun base(org.meshtastic.kim4/Im4Document) // org.meshtastic.kim4/Im4EncodeOptionsBuilder.base|base(org.meshtastic.kim4.Im4Document){}[0]
+    final fun build(): org.meshtastic.kim4/Im4EncodeOptions // org.meshtastic.kim4/Im4EncodeOptionsBuilder.build|build(){}[0]
+    final fun look(org.meshtastic.kim4/Im4Look) // org.meshtastic.kim4/Im4EncodeOptionsBuilder.look|look(org.meshtastic.kim4.Im4Look){}[0]
+    final fun photoColors(kotlin/Int) // org.meshtastic.kim4/Im4EncodeOptionsBuilder.photoColors|photoColors(kotlin.Int){}[0]
+}
+
+final class org.meshtastic.kim4/Im4EncodeSession { // org.meshtastic.kim4/Im4EncodeSession|null[0]
+    final val isFinished // org.meshtastic.kim4/Im4EncodeSession.isFinished|{}isFinished[0]
+        final fun <get-isFinished>(): kotlin/Boolean // org.meshtastic.kim4/Im4EncodeSession.isFinished.<get-isFinished>|<get-isFinished>(){}[0]
+    final val isRefined // org.meshtastic.kim4/Im4EncodeSession.isRefined|{}isRefined[0]
+        final fun <get-isRefined>(): kotlin/Boolean // org.meshtastic.kim4/Im4EncodeSession.isRefined.<get-isRefined>|<get-isRefined>(){}[0]
+    final val result // org.meshtastic.kim4/Im4EncodeSession.result|{}result[0]
+        final fun <get-result>(): org.meshtastic.kim4/Im4EncodeResult // org.meshtastic.kim4/Im4EncodeSession.result.<get-result>|<get-result>(){}[0]
+
+    final fun advance(): kotlin/Boolean // org.meshtastic.kim4/Im4EncodeSession.advance|advance(){}[0]
+    final fun cancel() // org.meshtastic.kim4/Im4EncodeSession.cancel|cancel(){}[0]
+}
+
+final class org.meshtastic.kim4/Im4Encoding { // org.meshtastic.kim4/Im4Encoding|null[0]
+    final val baseId // org.meshtastic.kim4/Im4Encoding.baseId|{}baseId[0]
+        final fun <get-baseId>(): kotlin/Int // org.meshtastic.kim4/Im4Encoding.baseId.<get-baseId>|<get-baseId>(){}[0]
+    final val byteCount // org.meshtastic.kim4/Im4Encoding.byteCount|{}byteCount[0]
+        final fun <get-byteCount>(): kotlin/Int // org.meshtastic.kim4/Im4Encoding.byteCount.<get-byteCount>|<get-byteCount>(){}[0]
+    final val document // org.meshtastic.kim4/Im4Encoding.document|{}document[0]
+        final fun <get-document>(): org.meshtastic.kim4/Im4Document // org.meshtastic.kim4/Im4Encoding.document.<get-document>|<get-document>(){}[0]
+    final val look // org.meshtastic.kim4/Im4Encoding.look|{}look[0]
+        final fun <get-look>(): org.meshtastic.kim4/Im4Look? // org.meshtastic.kim4/Im4Encoding.look.<get-look>|<get-look>(){}[0]
+    final val photoColors // org.meshtastic.kim4/Im4Encoding.photoColors|{}photoColors[0]
+        final fun <get-photoColors>(): kotlin/Int // org.meshtastic.kim4/Im4Encoding.photoColors.<get-photoColors>|<get-photoColors>(){}[0]
+    final val simplified // org.meshtastic.kim4/Im4Encoding.simplified|{}simplified[0]
+        final fun <get-simplified>(): kotlin/Boolean // org.meshtastic.kim4/Im4Encoding.simplified.<get-simplified>|<get-simplified>(){}[0]
+
+    final fun toByteArray(): kotlin/ByteArray // org.meshtastic.kim4/Im4Encoding.toByteArray|toByteArray(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Encoding.toString|toString(){}[0]
 }
 
 final class org.meshtastic.kim4/Im4MapBounds { // org.meshtastic.kim4/Im4MapBounds|null[0]
-    constructor <init>(kotlin/Double, kotlin/Double, kotlin/Double, kotlin/Double) // org.meshtastic.kim4/Im4MapBounds.<init>|<init>(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
-
     final val east // org.meshtastic.kim4/Im4MapBounds.east|{}east[0]
         final fun <get-east>(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.east.<get-east>|<get-east>(){}[0]
     final val north // org.meshtastic.kim4/Im4MapBounds.north|{}north[0]
@@ -296,75 +228,165 @@ final class org.meshtastic.kim4/Im4MapBounds { // org.meshtastic.kim4/Im4MapBoun
     final val west // org.meshtastic.kim4/Im4MapBounds.west|{}west[0]
         final fun <get-west>(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.west.<get-west>|<get-west>(){}[0]
 
-    final fun center(kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int): org.meshtastic.kim4/Im4Position // org.meshtastic.kim4/Im4MapBounds.center|center(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
-    final fun component1(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.component1|component1(){}[0]
-    final fun component2(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.component2|component2(){}[0]
-    final fun component3(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.component3|component3(){}[0]
-    final fun component4(): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.component4|component4(){}[0]
-    final fun copy(kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ..., kotlin/Double = ...): org.meshtastic.kim4/Im4MapBounds // org.meshtastic.kim4/Im4MapBounds.copy|copy(kotlin.Double;kotlin.Double;kotlin.Double;kotlin.Double){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4MapBounds.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4MapBounds.hashCode|hashCode(){}[0]
+    final fun latitudeAt(kotlin/Float): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.latitudeAt|latitudeAt(kotlin.Float){}[0]
+    final fun longitudeAt(kotlin/Float): kotlin/Double // org.meshtastic.kim4/Im4MapBounds.longitudeAt|longitudeAt(kotlin.Float){}[0]
     final fun toString(): kotlin/String // org.meshtastic.kim4/Im4MapBounds.toString|toString(){}[0]
-
-    final object Companion { // org.meshtastic.kim4/Im4MapBounds.Companion|null[0]
-        final fun of(kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Int): org.meshtastic.kim4/Im4MapBounds? // org.meshtastic.kim4/Im4MapBounds.Companion.of|of(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
-    }
 }
 
-final class org.meshtastic.kim4/Im4Point { // org.meshtastic.kim4/Im4Point|null[0]
-    constructor <init>(kotlin/Int, kotlin/Int) // org.meshtastic.kim4/Im4Point.<init>|<init>(kotlin.Int;kotlin.Int){}[0]
+final class org.meshtastic.kim4/Im4Photo { // org.meshtastic.kim4/Im4Photo|null[0]
+    constructor <init>(kotlin/IntArray, kotlin/Int, kotlin/Int) // org.meshtastic.kim4/Im4Photo.<init>|<init>(kotlin.IntArray;kotlin.Int;kotlin.Int){}[0]
 
-    final val x // org.meshtastic.kim4/Im4Point.x|{}x[0]
-        final fun <get-x>(): kotlin/Int // org.meshtastic.kim4/Im4Point.x.<get-x>|<get-x>(){}[0]
-    final val y // org.meshtastic.kim4/Im4Point.y|{}y[0]
-        final fun <get-y>(): kotlin/Int // org.meshtastic.kim4/Im4Point.y.<get-y>|<get-y>(){}[0]
+    final val height // org.meshtastic.kim4/Im4Photo.height|{}height[0]
+        final fun <get-height>(): kotlin/Int // org.meshtastic.kim4/Im4Photo.height.<get-height>|<get-height>(){}[0]
+    final val width // org.meshtastic.kim4/Im4Photo.width|{}width[0]
+        final fun <get-width>(): kotlin/Int // org.meshtastic.kim4/Im4Photo.width.<get-width>|<get-width>(){}[0]
 
-    final fun component1(): kotlin/Int // org.meshtastic.kim4/Im4Point.component1|component1(){}[0]
-    final fun component2(): kotlin/Int // org.meshtastic.kim4/Im4Point.component2|component2(){}[0]
-    final fun copy(kotlin/Int = ..., kotlin/Int = ...): org.meshtastic.kim4/Im4Point // org.meshtastic.kim4/Im4Point.copy|copy(kotlin.Int;kotlin.Int){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Point.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Point.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Point.toString|toString(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Photo.toString|toString(){}[0]
+
+    final object Companion // org.meshtastic.kim4/Im4Photo.Companion|null[0]
 }
 
-final class org.meshtastic.kim4/Im4Position { // org.meshtastic.kim4/Im4Position|null[0]
-    constructor <init>(kotlin/Double, kotlin/Double) // org.meshtastic.kim4/Im4Position.<init>|<init>(kotlin.Double;kotlin.Double){}[0]
+final class org.meshtastic.kim4/Im4Raster : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Raster|null[0]
+    final val height // org.meshtastic.kim4/Im4Raster.height|{}height[0]
+        final fun <get-height>(): kotlin/Int // org.meshtastic.kim4/Im4Raster.height.<get-height>|<get-height>(){}[0]
+    final val width // org.meshtastic.kim4/Im4Raster.width|{}width[0]
+        final fun <get-width>(): kotlin/Int // org.meshtastic.kim4/Im4Raster.width.<get-width>|<get-width>(){}[0]
+    final val x // org.meshtastic.kim4/Im4Raster.x|{}x[0]
+        final fun <get-x>(): kotlin/Int // org.meshtastic.kim4/Im4Raster.x.<get-x>|<get-x>(){}[0]
+    final val y // org.meshtastic.kim4/Im4Raster.y|{}y[0]
+        final fun <get-y>(): kotlin/Int // org.meshtastic.kim4/Im4Raster.y.<get-y>|<get-y>(){}[0]
 
-    final val latitude // org.meshtastic.kim4/Im4Position.latitude|{}latitude[0]
-        final fun <get-latitude>(): kotlin/Double // org.meshtastic.kim4/Im4Position.latitude.<get-latitude>|<get-latitude>(){}[0]
-    final val longitude // org.meshtastic.kim4/Im4Position.longitude|{}longitude[0]
-        final fun <get-longitude>(): kotlin/Double // org.meshtastic.kim4/Im4Position.longitude.<get-longitude>|<get-longitude>(){}[0]
-
-    final fun component1(): kotlin/Double // org.meshtastic.kim4/Im4Position.component1|component1(){}[0]
-    final fun component2(): kotlin/Double // org.meshtastic.kim4/Im4Position.component2|component2(){}[0]
-    final fun copy(kotlin/Double = ..., kotlin/Double = ...): org.meshtastic.kim4/Im4Position // org.meshtastic.kim4/Im4Position.copy|copy(kotlin.Double;kotlin.Double){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Position.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Position.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Position.toString|toString(){}[0]
+    final fun argb(kotlin/Int, kotlin/Int): kotlin/Int // org.meshtastic.kim4/Im4Raster.argb|argb(kotlin.Int;kotlin.Int){}[0]
+    final fun toArgbArray(): kotlin/IntArray // org.meshtastic.kim4/Im4Raster.toArgbArray|toArgbArray(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Raster.toString|toString(){}[0]
 }
 
-final class org.meshtastic.kim4/Im4Style { // org.meshtastic.kim4/Im4Style|null[0]
-    constructor <init>(kotlin/Int?, kotlin/Int?, kotlin/Int) // org.meshtastic.kim4/Im4Style.<init>|<init>(kotlin.Int?;kotlin.Int?;kotlin.Int){}[0]
+final class org.meshtastic.kim4/Im4Shape : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Shape|null[0]
+    final val fillArgb // org.meshtastic.kim4/Im4Shape.fillArgb|{}fillArgb[0]
+        final fun <get-fillArgb>(): kotlin/Int // org.meshtastic.kim4/Im4Shape.fillArgb.<get-fillArgb>|<get-fillArgb>(){}[0]
+    final val strokeArgb // org.meshtastic.kim4/Im4Shape.strokeArgb|{}strokeArgb[0]
+        final fun <get-strokeArgb>(): kotlin/Int // org.meshtastic.kim4/Im4Shape.strokeArgb.<get-strokeArgb>|<get-strokeArgb>(){}[0]
+    final val strokeWidth // org.meshtastic.kim4/Im4Shape.strokeWidth|{}strokeWidth[0]
+        final fun <get-strokeWidth>(): kotlin/Float // org.meshtastic.kim4/Im4Shape.strokeWidth.<get-strokeWidth>|<get-strokeWidth>(){}[0]
 
-    final val fill // org.meshtastic.kim4/Im4Style.fill|{}fill[0]
-        final fun <get-fill>(): kotlin/Int? // org.meshtastic.kim4/Im4Style.fill.<get-fill>|<get-fill>(){}[0]
-    final val stroke // org.meshtastic.kim4/Im4Style.stroke|{}stroke[0]
-        final fun <get-stroke>(): kotlin/Int? // org.meshtastic.kim4/Im4Style.stroke.<get-stroke>|<get-stroke>(){}[0]
-    final val strokeWidth // org.meshtastic.kim4/Im4Style.strokeWidth|{}strokeWidth[0]
-        final fun <get-strokeWidth>(): kotlin/Int // org.meshtastic.kim4/Im4Style.strokeWidth.<get-strokeWidth>|<get-strokeWidth>(){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Shape.toString|toString(){}[0]
+    final fun trace(org.meshtastic.kim4/Im4PathSink) // org.meshtastic.kim4/Im4Shape.trace|trace(org.meshtastic.kim4.Im4PathSink){}[0]
+}
 
-    final fun component1(): kotlin/Int? // org.meshtastic.kim4/Im4Style.component1|component1(){}[0]
-    final fun component2(): kotlin/Int? // org.meshtastic.kim4/Im4Style.component2|component2(){}[0]
-    final fun component3(): kotlin/Int // org.meshtastic.kim4/Im4Style.component3|component3(){}[0]
-    final fun copy(kotlin/Int? = ..., kotlin/Int? = ..., kotlin/Int = ...): org.meshtastic.kim4/Im4Style // org.meshtastic.kim4/Im4Style.copy|copy(kotlin.Int?;kotlin.Int?;kotlin.Int){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // org.meshtastic.kim4/Im4Style.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // org.meshtastic.kim4/Im4Style.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Style.toString|toString(){}[0]
+final class org.meshtastic.kim4/Im4Sketch { // org.meshtastic.kim4/Im4Sketch|null[0]
+    final val elementCount // org.meshtastic.kim4/Im4Sketch.elementCount|{}elementCount[0]
+        final fun <get-elementCount>(): kotlin/Int // org.meshtastic.kim4/Im4Sketch.elementCount.<get-elementCount>|<get-elementCount>(){}[0]
+    final val hasPhoto // org.meshtastic.kim4/Im4Sketch.hasPhoto|{}hasPhoto[0]
+        final fun <get-hasPhoto>(): kotlin/Boolean // org.meshtastic.kim4/Im4Sketch.hasPhoto.<get-hasPhoto>|<get-hasPhoto>(){}[0]
+    final val height // org.meshtastic.kim4/Im4Sketch.height|{}height[0]
+        final fun <get-height>(): kotlin/Float // org.meshtastic.kim4/Im4Sketch.height.<get-height>|<get-height>(){}[0]
+    final val isEmpty // org.meshtastic.kim4/Im4Sketch.isEmpty|{}isEmpty[0]
+        final fun <get-isEmpty>(): kotlin/Boolean // org.meshtastic.kim4/Im4Sketch.isEmpty.<get-isEmpty>|<get-isEmpty>(){}[0]
+    final val width // org.meshtastic.kim4/Im4Sketch.width|{}width[0]
+        final fun <get-width>(): kotlin/Float // org.meshtastic.kim4/Im4Sketch.width.<get-width>|<get-width>(){}[0]
+
+    final fun boundsOf(kotlin/Int): org.meshtastic.kim4/Im4Bounds // org.meshtastic.kim4/Im4Sketch.boundsOf|boundsOf(kotlin.Int){}[0]
+    final fun elementAt(kotlin/Float, kotlin/Float, kotlin/Float): kotlin/Int // org.meshtastic.kim4/Im4Sketch.elementAt|elementAt(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Sketch.toString|toString(){}[0]
+}
+
+final class org.meshtastic.kim4/Im4SketchBuilder { // org.meshtastic.kim4/Im4SketchBuilder|null[0]
+    constructor <init>(kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.<init>|<init>(kotlin.Float;kotlin.Float){}[0]
+
+    final val elementCount // org.meshtastic.kim4/Im4SketchBuilder.elementCount|{}elementCount[0]
+        final fun <get-elementCount>(): kotlin/Int // org.meshtastic.kim4/Im4SketchBuilder.elementCount.<get-elementCount>|<get-elementCount>(){}[0]
+
+    final fun arrow(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.arrow|arrow(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float){}[0]
+    final fun background(kotlin/Int) // org.meshtastic.kim4/Im4SketchBuilder.background|background(kotlin.Int){}[0]
+    final fun beginStroke(kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.beginStroke|beginStroke(kotlin.Int;kotlin.Float){}[0]
+    final fun build(): org.meshtastic.kim4/Im4Sketch // org.meshtastic.kim4/Im4SketchBuilder.build|build(){}[0]
+    final fun closeStroke(kotlin/Int) // org.meshtastic.kim4/Im4SketchBuilder.closeStroke|closeStroke(kotlin.Int){}[0]
+    final fun dot(kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.dot|dot(kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float){}[0]
+    final fun ellipse(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.ellipse|ellipse(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Int;kotlin.Float){}[0]
+    final fun endStroke() // org.meshtastic.kim4/Im4SketchBuilder.endStroke|endStroke(){}[0]
+    final fun line(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.line|line(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Float){}[0]
+    final fun photo(org.meshtastic.kim4/Im4Photo) // org.meshtastic.kim4/Im4SketchBuilder.photo|photo(org.meshtastic.kim4.Im4Photo){}[0]
+    final fun photoAdjust(kotlin/Float, kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.photoAdjust|photoAdjust(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun photoCrop(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.photoCrop|photoCrop(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun rectangle(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Int, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.rectangle|rectangle(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Int;kotlin.Float){}[0]
+    final fun strokeTo(kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.strokeTo|strokeTo(kotlin.Float;kotlin.Float){}[0]
+    final fun text(kotlin/String, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int) // org.meshtastic.kim4/Im4SketchBuilder.text|text(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
+    final fun text(kotlin/String, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Int, kotlin/Float, org.meshtastic.kim4/Im4Align) // org.meshtastic.kim4/Im4SketchBuilder.text|text(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Int;kotlin.Float;org.meshtastic.kim4.Im4Align){}[0]
+}
+
+final class org.meshtastic.kim4/Im4Text : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Text|null[0]
+    final val bold // org.meshtastic.kim4/Im4Text.bold|{}bold[0]
+        final fun <get-bold>(): kotlin/Boolean // org.meshtastic.kim4/Im4Text.bold.<get-bold>|<get-bold>(){}[0]
+    final val boxArgb // org.meshtastic.kim4/Im4Text.boxArgb|{}boxArgb[0]
+        final fun <get-boxArgb>(): kotlin/Int // org.meshtastic.kim4/Im4Text.boxArgb.<get-boxArgb>|<get-boxArgb>(){}[0]
+    final val boxWidth // org.meshtastic.kim4/Im4Text.boxWidth|{}boxWidth[0]
+        final fun <get-boxWidth>(): kotlin/Float // org.meshtastic.kim4/Im4Text.boxWidth.<get-boxWidth>|<get-boxWidth>(){}[0]
+    final val fontFamily // org.meshtastic.kim4/Im4Text.fontFamily|{}fontFamily[0]
+        final fun <get-fontFamily>(): org.meshtastic.kim4/Im4FontFamily // org.meshtastic.kim4/Im4Text.fontFamily.<get-fontFamily>|<get-fontFamily>(){}[0]
+    final val fontSize // org.meshtastic.kim4/Im4Text.fontSize|{}fontSize[0]
+        final fun <get-fontSize>(): kotlin/Float // org.meshtastic.kim4/Im4Text.fontSize.<get-fontSize>|<get-fontSize>(){}[0]
+    final val glyphArgb // org.meshtastic.kim4/Im4Text.glyphArgb|{}glyphArgb[0]
+        final fun <get-glyphArgb>(): kotlin/Int // org.meshtastic.kim4/Im4Text.glyphArgb.<get-glyphArgb>|<get-glyphArgb>(){}[0]
+    final val italic // org.meshtastic.kim4/Im4Text.italic|{}italic[0]
+        final fun <get-italic>(): kotlin/Boolean // org.meshtastic.kim4/Im4Text.italic.<get-italic>|<get-italic>(){}[0]
+    final val text // org.meshtastic.kim4/Im4Text.text|{}text[0]
+        final fun <get-text>(): kotlin/String // org.meshtastic.kim4/Im4Text.text.<get-text>|<get-text>(){}[0]
+    final val x // org.meshtastic.kim4/Im4Text.x|{}x[0]
+        final fun <get-x>(): kotlin/Float // org.meshtastic.kim4/Im4Text.x.<get-x>|<get-x>(){}[0]
+    final val y // org.meshtastic.kim4/Im4Text.y|{}y[0]
+        final fun <get-y>(): kotlin/Float // org.meshtastic.kim4/Im4Text.y.<get-y>|<get-y>(){}[0]
+
+    final fun layout(kotlin/Function1<kotlin/String, kotlin/Float>): org.meshtastic.kim4/Im4TextLayout // org.meshtastic.kim4/Im4Text.layout|layout(kotlin.Function1<kotlin.String,kotlin.Float>){}[0]
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Text.toString|toString(){}[0]
+}
+
+final class org.meshtastic.kim4/Im4TextLayout { // org.meshtastic.kim4/Im4TextLayout|null[0]
+    final val boxHeight // org.meshtastic.kim4/Im4TextLayout.boxHeight|{}boxHeight[0]
+        final fun <get-boxHeight>(): kotlin/Float // org.meshtastic.kim4/Im4TextLayout.boxHeight.<get-boxHeight>|<get-boxHeight>(){}[0]
+    final val lines // org.meshtastic.kim4/Im4TextLayout.lines|{}lines[0]
+        final fun <get-lines>(): kotlin.collections/List<org.meshtastic.kim4/Im4TextLine> // org.meshtastic.kim4/Im4TextLayout.lines.<get-lines>|<get-lines>(){}[0]
+
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4TextLayout.toString|toString(){}[0]
+}
+
+final class org.meshtastic.kim4/Im4TextLine { // org.meshtastic.kim4/Im4TextLine|null[0]
+    final val baseline // org.meshtastic.kim4/Im4TextLine.baseline|{}baseline[0]
+        final fun <get-baseline>(): kotlin/Float // org.meshtastic.kim4/Im4TextLine.baseline.<get-baseline>|<get-baseline>(){}[0]
+    final val text // org.meshtastic.kim4/Im4TextLine.text|{}text[0]
+        final fun <get-text>(): kotlin/String // org.meshtastic.kim4/Im4TextLine.text.<get-text>|<get-text>(){}[0]
+    final val x // org.meshtastic.kim4/Im4TextLine.x|{}x[0]
+        final fun <get-x>(): kotlin/Float // org.meshtastic.kim4/Im4TextLine.x.<get-x>|<get-x>(){}[0]
+
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4TextLine.toString|toString(){}[0]
 }
 
 final object org.meshtastic.kim4/Im4 { // org.meshtastic.kim4/Im4|null[0]
     final fun decode(kotlin/ByteArray): org.meshtastic.kim4/Im4Result // org.meshtastic.kim4/Im4.decode|decode(kotlin.ByteArray){}[0]
 }
 
+final object org.meshtastic.kim4/Im4Encoder { // org.meshtastic.kim4/Im4Encoder|null[0]
+    final const val MIN_BYTES // org.meshtastic.kim4/Im4Encoder.MIN_BYTES|{}MIN_BYTES[0]
+        final fun <get-MIN_BYTES>(): kotlin/Int // org.meshtastic.kim4/Im4Encoder.MIN_BYTES.<get-MIN_BYTES>|<get-MIN_BYTES>(){}[0]
+
+    final fun fit(org.meshtastic.kim4/Im4Sketch, kotlin/Int): org.meshtastic.kim4/Im4EncodeResult // org.meshtastic.kim4/Im4Encoder.fit|fit(org.meshtastic.kim4.Im4Sketch;kotlin.Int){}[0]
+    final fun fit(org.meshtastic.kim4/Im4Sketch, org.meshtastic.kim4/Im4EncodeOptions): org.meshtastic.kim4/Im4EncodeResult // org.meshtastic.kim4/Im4Encoder.fit|fit(org.meshtastic.kim4.Im4Sketch;org.meshtastic.kim4.Im4EncodeOptions){}[0]
+    final fun start(org.meshtastic.kim4/Im4Sketch, org.meshtastic.kim4/Im4EncodeOptions): org.meshtastic.kim4/Im4EncodeSession // org.meshtastic.kim4/Im4Encoder.start|start(org.meshtastic.kim4.Im4Sketch;org.meshtastic.kim4.Im4EncodeOptions){}[0]
+}
+
+final object org.meshtastic.kim4/Im4PacketBudget { // org.meshtastic.kim4/Im4PacketBudget|null[0]
+    final fun maxIm4Bytes(org.meshtastic.kim4/Im4Carrier, kotlin/Boolean, kotlin/Boolean): kotlin/Int // org.meshtastic.kim4/Im4PacketBudget.maxIm4Bytes|maxIm4Bytes(org.meshtastic.kim4.Im4Carrier;kotlin.Boolean;kotlin.Boolean){}[0]
+}
+
+final inline fun org.meshtastic.kim4/im4Sketch(kotlin/Float, kotlin/Float, kotlin/Function1<org.meshtastic.kim4/Im4SketchBuilder, kotlin/Unit>): org.meshtastic.kim4/Im4Sketch // org.meshtastic.kim4/im4Sketch|im4Sketch(kotlin.Float;kotlin.Float;kotlin.Function1<org.meshtastic.kim4.Im4SketchBuilder,kotlin.Unit>){}[0]
+
 // Targets: [apple]
 final fun (org.meshtastic.kim4/Im4).org.meshtastic.kim4/decode(platform.Foundation/NSData): org.meshtastic.kim4/Im4Result // org.meshtastic.kim4/decode|decode@org.meshtastic.kim4.Im4(platform.Foundation.NSData){}[0]
+
+// Targets: [apple]
+final fun (org.meshtastic.kim4/Im4Encoding).org.meshtastic.kim4/toData(): platform.Foundation/NSData // org.meshtastic.kim4/toData|toData@org.meshtastic.kim4.Im4Encoding(){}[0]
+
+// Targets: [apple]
+final fun (org.meshtastic.kim4/Im4Photo.Companion).org.meshtastic.kim4/fromData(platform.Foundation/NSData, kotlin/Int, kotlin/Int): org.meshtastic.kim4/Im4Photo // org.meshtastic.kim4/fromData|fromData@org.meshtastic.kim4.Im4Photo.Companion(platform.Foundation.NSData;kotlin.Int;kotlin.Int){}[0]
+
+// Targets: [apple]
+final fun (org.meshtastic.kim4/Im4Raster).org.meshtastic.kim4/argbData(): platform.Foundation/NSData // org.meshtastic.kim4/argbData|argbData@org.meshtastic.kim4.Im4Raster(){}[0]

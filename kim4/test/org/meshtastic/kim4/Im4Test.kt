@@ -19,34 +19,38 @@
 
 package org.meshtastic.kim4
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
-/** Packets recorded from the December 22 Lawton storms, with the values jp-bennett/im4's own decoder gives. */
+@OptIn(ExperimentalIm4Api::class)
 class Im4Test {
     @Test
     fun decodesWarningOutline() {
         val document = decoded(OUTLINE)
 
         assertEquals(128 to 128, document.width to document.height)
-        assertEquals(listOf(4095, 0, 4000), document.palette)
-        val points = listOf(38 to 98, 26 to 78, 83 to 29, 101 to 61, 75 to 76).map { (x, y) -> Im4Point(x, y) }
-        val style = Im4Style(fill = null, stroke = 2, strokeWidth = 1)
-        assertEquals(listOf<Im4Figure>(Im4Figure.Path(style, points, closed = true)), document.figures)
+        val shape = assertIs<Im4Shape>(document.figures.single())
+        assertEquals(listOf(0, 0xffffaa00.toInt(), 1f), listOf(shape.fillArgb, shape.strokeArgb, shape.strokeWidth))
+        assertEquals("M38.5,98.5 L26.5,78.5 L83.5,29.5 L101.5,61.5 L75.5,76.5 Z", shape.commands())
     }
 
     @Test
     fun decodesRadar() {
-        val raster = assertIs<Im4Figure.Raster>(decoded(RADAR).figures.single())
+        val document = decoded(RADAR)
+        val raster = assertIs<Im4Raster>(document.figures.single())
 
-        val entries = listOf(0, 128, 208, 3328, 3968, 4064)
-        val expected = RADAR_ROWS.filterNot { it == '\n' }.map { entries[maxOf(0, it - '0')] }
+        // Transparent, then the 12-bit colors 080, 0d0, d00, f80 and fe0.
+        val colors = listOf(0L, 0xff008800, 0xff00dd00, 0xffdd0000, 0xffff8800, 0xffffee00).map { it.toInt() }
+        val expected = RADAR_ROWS.filterNot { it == '\n' }.map { colors[maxOf(0, it - '0')] }
         assertEquals(32, raster.width)
-        assertContentEquals(expected.toIntArray(), raster.pixels)
-        assertEquals(0, raster.transparent)
+        assertContentEquals(expected.toIntArray(), raster.toArgbArray())
+        assertEquals(colors[5], raster.argb(column = 16, row = 5))
+        assertEquals(0, raster.argb(column = 32, row = 0))
     }
 
     /** Mode 2 is reserved, and an empty packet has no mode. */
@@ -56,27 +60,50 @@ class Im4Test {
         assertIs<Im4Result.Invalid>(Im4.decode(byteArrayOf()))
     }
 
-    /** rgb4096 has 4 bits a channel. A dynamic profile's entries index the 512 shared colors, not its own few. */
+    /** One flipped or missing bit reaches the odd corners of the decoder that a whole packet does not. */
     @Test
-    fun colorsPaletteEntries() {
-        assertEquals(0xffdd5522.toInt(), Im4Profile.Rgb4096.argb(0xd52))
-        assertEquals(0xfff1d3b3.toInt(), Im4Profile.DynamicGlobal8.argb(1))
+    fun damagedPacketsNeverCrash() {
+        val random = Random(4)
+        for (packet in listOf(OUTLINE, RADAR)) {
+            repeat(5000) {
+                val damaged = packet.copyOf(random.nextInt(packet.size) + 1)
+                repeat(random.nextInt(4)) {
+                    val bit = random.nextInt(damaged.size * 8)
+                    damaged[bit / 8] = (damaged[bit / 8].toInt() xor (1 shl bit % 8)).toByte()
+                }
+                val reason = (Im4.decode(damaged) as? Im4Result.Invalid)?.reason.orEmpty()
+                assertEquals(false, reason.startsWith("Decoder failed"), "${damaged.toHexString()}: $reason")
+            }
+        }
+    }
+
+    /** The packet and ID jp-bennett/im4 tests with. Its END byte is optional, and the ID leaves it out. */
+    @Test
+    fun baseIdIgnoresOptionalEnd() {
+        assertEquals(0xc5f7baf2.toInt(), decoded("088fd75808511445".hexToByteArray()).baseId)
+        assertEquals(0xc5f7baf2.toInt(), decoded("088fd7580851144500".hexToByteArray()).baseId)
     }
 
     @Test
     fun bottomEdgeFollowsFromImageShape() {
-        val bounds = assertNotNull(Im4MapBounds.of(357838067, -981015000, -972685000, width = 128, height = 64))
+        val bounds = assertNotNull(mapBounds(357838067, -981015000, -972685000, width = 128, height = 64))
 
         assertEquals(35.445212641675035, bounds.south, absoluteTolerance = 1e-9)
     }
 
     @Test
     fun placesCellsAcrossThe180thMeridian() {
-        val bounds = assertNotNull(Im4MapBounds.of(-170000000, 1790000000, -1790000000, width = 100, height = 50))
+        val bounds = assertNotNull(mapBounds(-170000000, 1790000000, -1790000000, width = 100, height = 50))
 
-        val (latitude, longitude) = bounds.center(x = 90, y = 10, width = 100, height = 50)
-        assertEquals(-17.200716025206912, latitude, absoluteTolerance = 1e-9)
-        assertEquals(-179.19, longitude, absoluteTolerance = 1e-9)
+        assertEquals(-17.200716025206912, bounds.latitudeAt(10.5f), absoluteTolerance = 1e-9)
+        assertEquals(-179.19, bounds.longitudeAt(90.5f), absoluteTolerance = 1e-9)
+    }
+
+    @Test
+    fun refusesEdgesThatNameNoArea() {
+        assertNull(mapBounds(0, 100000000, 100000000, width = 100, height = 10))
+        assertNull(mapBounds(910000000, 0, 100000000, width = 10, height = 10))
+        assertNull(mapBounds(-850000000, 0, 100000000, width = 10, height = 10))
     }
 
     private fun decoded(packet: ByteArray) = assertIs<Im4Result.Decoded>(Im4.decode(packet)).document

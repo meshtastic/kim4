@@ -13,23 +13,31 @@ imports this file and `GEMINI.md` points here.
 
 ## What this is
 
-kim4 decodes im4, the Meshtastic format for a small vector and raster image in one
+kim4 encodes and decodes im4, the Meshtastic format for a small vector and raster image in one
 packet, in pure Kotlin Multiplatform with **zero runtime dependencies**. The format
-and its reference decoders (Dart and C++) are in
+and its reference implementations (Dart, and a C++ decoder) are in
 [jp-bennett/im4](https://github.com/jp-bennett/im4). A change to the format starts
 there.
 
 ## Layout
 
 - `kim4/src/org/meshtastic/kim4/` holds the whole library. The public API is
-  `Im4.kt` (`Im4.decode()`, `Im4Result`), `Im4Document.kt` (what a document holds),
-  `Im4Profile.kt` (colors) and `Im4MapBounds.kt` (map placement). The rest is
-  internal: `DocumentDecoder.kt`, `RasterDecoder.kt` and `TextDecoder.kt`, one per
-  layer of the format, over the bit readers in `Im4Bits.kt`. `Im4Tables.kt` is
-  **generated**.
-- `kim4/src@apple/` adds `Im4.decode(NSData)`, for Swift's `Data`.
+  `Im4.kt` (`Im4.decode()`, `Im4Result`), `Im4Document.kt`, `Im4Figure.kt` (the three
+  things a document draws) and `Im4MapBounds.kt` (map placement). The rest is
+  internal, in two steps. `DocumentDecoder.kt`, `RasterDecoder.kt` and
+  `TextDecoder.kt`, one per layer of the format, read a packet into the
+  `RawDocument.kt` model, over the bit readers in `Im4Bits.kt`. Then
+  `DocumentResolver.kt` and `Outline.kt` turn that into colors and outlines ready
+  to draw. `Im4Tables.kt` is **generated**.
+  Encoding goes the other way. `Im4Sketch.kt`, `Im4Encoder.kt` and `Im4PacketBudget.kt`
+  are its public API. `SketchMapper.kt` turns a sketch into the `RawDocument` model,
+  `Fitter.kt` searches for the size and colors that fit, and `DocumentEncoder.kt` and
+  `TextEncoder.kt` write the bytes, over `BitWriter.kt`.
+- `kim4/src@apple/` adds the functions that take and give Swift's `Data`.
+- `samples/im4-png/` draws a packet to a PNG through the public API. Not published.
 - `kim4/test/` runs im4's reference corpora. `ReferenceFixtures.kt` is
-  **generated**, and `ReferenceCorpusTest.kt` reads it.
+  **generated**, and `ReferenceCorpusTest.kt` reads it. `EncoderFixtures.kt` is
+  **generated** too, and `DocumentEncoderReferenceTest.kt` reads it.
 - `kim4/test@jvm/` holds `Im4Dump.kt`, a command line tool for comparing with im4's
   C++ decoder (see `scripts/README.md`).
 - `scripts/` holds the generators, pinned to one im4 commit, and the Swift package
@@ -54,18 +62,27 @@ a single module, with no BOM.
 - **im4 is the reference.** kim4 accepts and rejects exactly what im4's own decoders
   do, down to their quirks. When the two differ, kim4 is wrong, or im4 has a bug to
   report there. Never fix one side only.
+- **The document, text and thorough raster encoders write what Dart writes, byte for
+  byte.** Candidates are tried in Dart's order and the first shortest wins.
+- **The quick raster encoder is the thorough one with switches.** It has no Dart twin,
+  so it is checked by decoding.
 - **`Im4.decode` never throws on bad input.** It reads packets from strangers.
   Internal code fails with `invalid()` or `unsupported()`, which `decode` turns into
   a result.
+- **The corpus checks the raw model, and nothing checks the drawing against im4 in CI.**
+  After a change to `DocumentResolver.kt` or `Outline.kt`, draw a few packets with
+  `samples/im4-png` and compare them with im4's Dart renderer.
+- **A new kind of figure is a breaking change for callers.** Draw a new command with the
+  three there are when it can be.
 - **Count, then copy.** A repeat costs a few bits however much it repeats, so
   `DocumentDecoder` counts a figure against the format's limits before it makes the
   copy. New figures and new kinds of repeat go through `counted()`.
 - **One common source set.** No `expect`/`actual`, no cinterop of our own and no
-  runtime dependency. `src@apple` holds only the `NSData` entry point, which needs
+  runtime dependency. `src@apple` holds only the `NSData` functions, which need
   Foundation, so an iOS binary still runs unchanged as Mac Catalyst and visionOS
   once `scripts/apple-retag.sh` rewrites its platform.
-- **Generated files are generated.** Never hand-edit `Im4Tables.kt` or
-  `ReferenceFixtures.kt`. Regenerate both from the im4 commit named in
+- **Generated files are generated.** Never hand-edit `Im4Tables.kt` or a
+  `*Fixtures.kt`. Regenerate them from the im4 commit named in
   `scripts/README.md`. Following a newer im4 bumps that commit, in its own commit
   with the regenerated files.
 - **The corpus runs on every target the Toolchain can run.** Fixtures are embedded as
@@ -74,8 +91,10 @@ a single module, with no BOM.
   `js`, `wasmJs`, `linuxX64`, `macosArm64`, `iosSimulatorArm64` and `mingwX64`,
   plus the relabeled Catalyst and visionOS binaries and, through
   `scripts/apple-retag.sh`, the tvOS and watchOS simulators. The Toolchain has no
-  test runner for wasmWasi or androidNative; the device, `iosX64` and `linuxArm64`
-  targets have no runner in CI.
+  test runner for wasmWasi; the device, `iosX64` and `linuxArm64`
+  targets have no runner in CI. To fit the test runners' time limits, `wasmJs`,
+  `js` and the native targets check one raster and document encoder fixture in
+  seven; `jvm` checks them all.
 - **`explicitApi: strict` and an ABI check with the klib dump.** After any
   public-API change, run `./kotlin build` and then
   `./kotlin do updateAbi -m kim4` on macOS, and commit both `api/kim4.api`
@@ -92,8 +111,8 @@ a single module, with no BOM.
 scripts/js-test.sh kim4                                    # the js tests, under Node
 ./kotlin test -m kim4 -p macosArm64 -p iosSimulatorArm64   # macOS host
 kotlin.bat test -m kim4 -p mingwX64                        # Windows host
-scripts/apple-retag.sh test                                # macOS host, after ./kotlin build: Mac Catalyst, visionOS
-./kotlin check detekt lint -m kim4                         # detekt, ktlint, license headers, test names
+scripts/apple-retag.sh test                                # macOS host, after ./kotlin build: Catalyst, visionOS, tvOS, watchOS
+./kotlin check detekt lint                                 # detekt, ktlint, license headers, test names
 ./kotlin do lintFormat -m kim4                             # ktlint --format, and stamps missing headers
 ./kotlin do dokka -m kim4                                  # HTML API docs in build/dokka/kim4
 ./kotlin check abi -m kim4                                 # ABI check, macOS, after ./kotlin build

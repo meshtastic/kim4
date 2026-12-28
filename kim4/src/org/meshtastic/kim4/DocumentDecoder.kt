@@ -80,13 +80,13 @@ private fun coordinateBits(size: Int) = bitLength(size + margin(size) * 2 - 1)
 
 private fun unZigZag(value: Int) = if (value and 1 == 0) value shr 1 else -((value + 1) shr 1)
 
-private data class TextState(val align: Im4Align, val fontSize: Int, val font: Im4Font)
+private data class TextState(val align: Im4Align, val fontSize: Int, val font: RawFont)
 
 /** The drawing state a run of commands reads and changes. */
-private class State(var style: Im4Style, var text: TextState, val history: MutableList<Im4Figure.Styled>)
+private class State(var style: RawStyle, var text: TextState, val history: MutableList<RawFigure.Styled>)
 
 internal class DocumentDecoder(private val r: DocumentBits) {
-    private lateinit var profile: Im4Profile
+    private lateinit var profile: Profile
     private var width = 0
     private var height = 0
     private var xBits = 0
@@ -99,15 +99,15 @@ internal class DocumentDecoder(private val r: DocumentBits) {
     private var groupDepth = 0
     private val palette = mutableListOf<Int>()
 
-    fun decode(): Im4Document {
+    fun decode(): RawDocument {
         var mode = r.bits(2)
         val extendedHeader = mode == 3
         if (extendedHeader) mode = r.bits(2)
         if (mode > 1) unsupported("Unsupported mode")
         val mixed = mode == 1
         val profileIndex = if (extendedHeader) 16 + r.compactUint() else r.bits(4).toLong()
-        if (profileIndex >= Im4Profile.entries.size) unsupported("Unsupported palette profile")
-        profile = Im4Profile.entries[profileIndex.toInt()]
+        if (profileIndex >= Profile.entries.size) unsupported("Unsupported palette profile")
+        profile = Profile.entries[profileIndex.toInt()]
         r.dimensions().let { (w, h) ->
             width = w
             height = h
@@ -118,27 +118,29 @@ internal class DocumentDecoder(private val r: DocumentBits) {
 
         val white = paletteIndex(profile.whiteEntry)
         val background = if (r.bit()) optionalColor() else white
-        val initialStyle = Im4Style(fill = null, stroke = paletteIndex(profile.blackEntry), strokeWidth = 1)
-        val text = TextState(Im4Align.Left, maxOf(1, width * 12 / 100), Im4Font())
+        val initialStyle = RawStyle(fill = null, stroke = paletteIndex(profile.blackEntry), strokeWidth = 1)
+        val text = TextState(Im4Align.Left, maxOf(1, width * 12 / 100), RawFont())
         val state = State(initialStyle, text, mutableListOf())
-        val figures = mutableListOf<Im4Figure>()
+        val figures = mutableListOf<RawFigure>()
         // Fewer bits than an opcode is an implied end.
+        var contentBits = r.position
         while (r.remaining >= OP_BITS) {
             val op = r.bits(OP_BITS)
             if (op == OP_END) break
             for (figure in command(op, state, allowRaster = mixed)) {
                 validate(figure)
-                if (figure is Im4Figure.Styled) state.history += figure
+                if (figure is RawFigure.Styled) state.history += figure
                 figures += figure
             }
+            contentBits = r.position
         }
-        if (mixed && figures.none { it is Im4Figure.Raster }) invalid("Mixed document has no raster layers")
+        if (mixed && figures.none { it is RawFigure.Raster }) invalid("Mixed document has no raster layers")
         r.finish()
-        return Im4Document(width, height, profile, palette, background, initialStyle, figures)
+        return RawDocument(width, height, profile, palette, background, initialStyle, figures, contentBits)
     }
 
     /** Runs one command, updating [state] except its history, and returns the figures it draws. */
-    private fun command(op: Int, state: State, allowRaster: Boolean): List<Im4Figure> = when (op) {
+    private fun command(op: Int, state: State, allowRaster: Boolean): List<RawFigure> = when (op) {
         OP_SET_FILL -> noFigures { state.style = state.style.copy(fill = optionalColor()) }
 
         OP_SET_STROKE -> noFigures { state.style = state.style.copy(stroke = optionalColor()) }
@@ -157,19 +159,19 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         else -> listOf(counted(figure(op, state.style)))
     }
 
-    private inline fun noFigures(change: () -> Unit): List<Im4Figure> {
+    private inline fun noFigures(change: () -> Unit): List<RawFigure> {
         change()
         return emptyList()
     }
 
-    private fun figure(op: Int, style: Im4Style): Im4Figure.Styled = when (op) {
-        OP_DOT -> Im4Figure.Dot(style, point())
+    private fun figure(op: Int, style: RawStyle): RawFigure.Styled = when (op) {
+        OP_DOT -> RawFigure.Dot(style, point())
 
-        OP_LINE -> Im4Figure.Line(style, point(), point())
+        OP_LINE -> RawFigure.Line(style, point(), point())
 
         OP_RECT,
         OP_ELLIPSE,
-        -> Im4Figure.Area(style, op == OP_ELLIPSE, point(), point(), point())
+        -> RawFigure.Area(style, op == OP_ELLIPSE, point(), point(), point())
 
         OP_RECT_AXIS_ALIGNED,
         OP_ELLIPSE_AXIS_ALIGNED,
@@ -177,8 +179,8 @@ internal class DocumentDecoder(private val r: DocumentBits) {
             val swapped = r.bit()
             val first = point()
             val second = point()
-            val third = if (swapped) Im4Point(second.x, first.y) else Im4Point(first.x, second.y)
-            Im4Figure.Area(style, op == OP_ELLIPSE_AXIS_ALIGNED, first, second, third)
+            val third = if (swapped) RawPoint(second.x, first.y) else RawPoint(first.x, second.y)
+            RawFigure.Area(style, op == OP_ELLIPSE_AXIS_ALIGNED, first, second, third)
         }
 
         OP_PATH_ABSOLUTE,
@@ -187,14 +189,14 @@ internal class DocumentDecoder(private val r: DocumentBits) {
 
         OP_WAVE -> {
             val closed = r.bit()
-            Im4Figure.Wave(style, point(), point(), signedScalar(), closed)
+            RawFigure.Wave(style, point(), point(), signedScalar(), closed)
         }
 
         else -> invalid("Unknown opcode")
     }
 
     @Suppress("CyclomaticComplexMethod")
-    private fun extended(state: State, allowRaster: Boolean): List<Im4Figure> {
+    private fun extended(state: State, allowRaster: Boolean): List<RawFigure> {
         val style = state.style
         return when (r.bits(OP_BITS)) {
             EXT_SET_STYLE -> {
@@ -202,7 +204,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
                 emptyList()
             }
 
-            EXT_LINE_DELTA -> deltaPoints(2).let { (a, b) -> listOf(counted(Im4Figure.Line(style, a, b))) }
+            EXT_LINE_DELTA -> deltaPoints(2).let { (a, b) -> listOf(counted(RawFigure.Line(style, a, b))) }
 
             EXT_LINE_AXIS_DELTA -> {
                 val vertical = r.bit()
@@ -210,30 +212,30 @@ internal class DocumentDecoder(private val r: DocumentBits) {
                 val start = point()
                 val delta = unZigZag(r.bits(bits))
                 val end = checked(if (vertical) start.moved(0, delta) else start.moved(delta, 0))
-                listOf(counted(Im4Figure.Line(style, start, end)))
+                listOf(counted(RawFigure.Line(style, start, end)))
             }
 
             EXT_LINE_AXIS_ABSOLUTE -> {
                 if (r.bit()) {
                     val x = coordinate(xBits, width)
-                    val start = Im4Point(x, coordinate(yBits, height))
-                    listOf(counted(Im4Figure.Line(style, start, Im4Point(x, coordinate(yBits, height)))))
+                    val start = RawPoint(x, coordinate(yBits, height))
+                    listOf(counted(RawFigure.Line(style, start, RawPoint(x, coordinate(yBits, height)))))
                 } else {
                     val y = coordinate(yBits, height)
-                    val start = Im4Point(coordinate(xBits, width), y)
-                    listOf(counted(Im4Figure.Line(style, start, Im4Point(coordinate(xBits, width), y))))
+                    val start = RawPoint(coordinate(xBits, width), y)
+                    listOf(counted(RawFigure.Line(style, start, RawPoint(coordinate(xBits, width), y))))
                 }
             }
 
             EXT_AREA_DELTA -> {
                 val ellipse = r.bit()
-                deltaPoints(3).let { (a, b, c) -> listOf(counted(Im4Figure.Area(style, ellipse, a, b, c))) }
+                deltaPoints(3).let { (a, b, c) -> listOf(counted(RawFigure.Area(style, ellipse, a, b, c))) }
             }
 
             EXT_WAVE_DELTA -> {
                 val closed = r.bit()
                 val depth = signedScalar()
-                deltaPoints(2).let { (a, b) -> listOf(counted(Im4Figure.Wave(style, a, b, depth, closed))) }
+                deltaPoints(2).let { (a, b) -> listOf(counted(RawFigure.Wave(style, a, b, depth, closed))) }
             }
 
             EXT_ELLIPSE_DEPTH -> listOf(counted(ellipseByDepth(style)))
@@ -262,7 +264,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
                     ESCAPE_SET_FONT -> {
                         val family = r.bits(2)
                         if (family > 2) unsupported("Unknown font family")
-                        state.text = state.text.copy(font = Im4Font(Im4FontFamily.entries[family], r.bit(), r.bit()))
+                        state.text = state.text.copy(font = RawFont(Im4FontFamily.entries[family], r.bit(), r.bit()))
                         emptyList()
                     }
 
@@ -288,29 +290,29 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         if (mask and 4 != 0) state.style = state.style.copy(strokeWidth = scalar())
     }
 
-    private fun group(outer: State): Im4Figure.Group {
+    private fun group(outer: State): RawFigure.Group {
         enterGroup()
         val count = r.compactUint() + 1
         val state = State(outer.style, outer.text, mutableListOf())
         while (state.history.size < count) {
             val op = r.bits(OP_BITS)
             if (op == OP_END) invalid("End inside a group")
-            val drawn = command(op, state, allowRaster = false).map { it as Im4Figure.Styled }
+            val drawn = command(op, state, allowRaster = false).map { it as RawFigure.Styled }
             if (state.history.size + drawn.size > count) invalid("Group contains too many figures")
             state.history += drawn
         }
         groupDepth--
-        return Im4Figure.Group(outer.style, state.history)
+        return RawFigure.Group(outer.style, state.history)
     }
 
-    private fun colorRun(state: State): List<Im4Figure.Styled> {
+    private fun colorRun(state: State): List<RawFigure.Styled> {
         var previous = state.history.lastOrNull() ?: invalid("Color run has no previous figure")
         val strokes = r.bit()
         val delta = repeatDelta(short = r.bit())
         val count = r.compactUint() + 2
         val changesColor = r.bit()
         val base = state.style
-        val run = mutableListOf<Im4Figure.Styled>()
+        val run = mutableListOf<RawFigure.Styled>()
         for (i in 0 until count) {
             if (i > 0 && changesColor) {
                 val color = optionalColor()
@@ -322,26 +324,26 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         return run
     }
 
-    private fun repeat(source: Im4Figure.Styled, delta: Im4Point, style: Im4Style): List<Im4Figure.Styled> =
+    private fun repeat(source: RawFigure.Styled, delta: RawPoint, style: RawStyle): List<RawFigure.Styled> =
         listOf(counted(source).moved(delta, style))
 
-    private fun Im4Figure.Styled.moved(delta: Im4Point, style: Im4Style): Im4Figure.Styled {
+    private fun RawFigure.Styled.moved(delta: RawPoint, style: RawStyle): RawFigure.Styled {
         val (dx, dy) = delta
         return when (this) {
-            is Im4Figure.Dot -> copy(style, point.moved(dx, dy))
+            is RawFigure.Dot -> copy(style, point.moved(dx, dy))
 
-            is Im4Figure.Line -> copy(style, start.moved(dx, dy), end.moved(dx, dy))
+            is RawFigure.Line -> copy(style, start.moved(dx, dy), end.moved(dx, dy))
 
-            is Im4Figure.Area ->
+            is RawFigure.Area ->
                 copy(style, ellipse, first.moved(dx, dy), second.moved(dx, dy), third.moved(dx, dy))
 
-            is Im4Figure.Path -> copy(style, points.map { it.moved(dx, dy) })
+            is RawFigure.Path -> copy(style, points.map { it.moved(dx, dy) })
 
-            is Im4Figure.Wave -> copy(style, start.moved(dx, dy), end.moved(dx, dy))
+            is RawFigure.Wave -> copy(style, start.moved(dx, dy), end.moved(dx, dy))
 
-            is Im4Figure.Text -> copy(style, origin.moved(dx, dy))
+            is RawFigure.Text -> copy(style, origin.moved(dx, dy))
 
-            is Im4Figure.Group -> {
+            is RawFigure.Group -> {
                 // A group keeps its figures' own styles unless its style changes.
                 val restyled = style != this.style
                 copy(style, figures.map { it.moved(delta, if (restyled) style else it.style) })
@@ -350,8 +352,8 @@ internal class DocumentDecoder(private val r: DocumentBits) {
     }
 
     /** Counts [figure] against the format's limits. A repeat calls this before it copies anything. */
-    private fun <T : Im4Figure> counted(figure: T): T {
-        if (figure is Im4Figure.Group) {
+    private fun <T : RawFigure> counted(figure: T): T {
+        if (figure is RawFigure.Group) {
             enterGroup()
             figure.figures.forEach(::counted)
             groupDepth--
@@ -359,17 +361,17 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         }
         countFigure()
         when (figure) {
-            is Im4Figure.Path -> {
+            is RawFigure.Path -> {
                 pathPoints += figure.points.size
                 if (pathPoints > MAX_PATH_POINTS) invalid("Document has too many path points")
             }
 
-            is Im4Figure.Text -> {
+            is RawFigure.Text -> {
                 textBytes += figure.text.encodeToByteArray().size
                 if (textBytes > MAX_TEXT_BYTES) invalid("Document has too much text")
             }
 
-            is Im4Figure.Raster -> {
+            is RawFigure.Raster -> {
                 rasterPixels += figure.pixels.size
                 if (rasterPixels > MAX_RASTER_PIXELS) invalid("Document has too many raster pixels")
             }
@@ -388,14 +390,14 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         countFigure()
     }
 
-    private fun repeatDelta(short: Boolean): Im4Point = if (short) {
+    private fun repeatDelta(short: Boolean): RawPoint = if (short) {
         val bits = deltaBits()
-        Im4Point(unZigZag(r.bits(bits)), unZigZag(r.bits(bits)))
+        RawPoint(unZigZag(r.bits(bits)), unZigZag(r.bits(bits)))
     } else {
-        Im4Point(unZigZag(r.bits(xBits + 1)), unZigZag(r.bits(yBits + 1)))
+        RawPoint(unZigZag(r.bits(xBits + 1)), unZigZag(r.bits(yBits + 1)))
     }
 
-    private fun path(style: Im4Style, delta: Boolean): Im4Figure.Path {
+    private fun path(style: RawStyle, delta: Boolean): RawFigure.Path {
         val closed = r.bit()
         val bits = if (delta) deltaBits() else 0
         val count = pathCount(closed)
@@ -405,12 +407,12 @@ internal class DocumentDecoder(private val r: DocumentBits) {
             points +=
                 if (delta) {
                     val x = pathComponent(previous.x, bits, xBits, width)
-                    Im4Point(x, pathComponent(previous.y, bits, yBits, height))
+                    RawPoint(x, pathComponent(previous.y, bits, yBits, height))
                 } else {
                     point()
                 }
         }
-        return Im4Figure.Path(style, points, closed)
+        return RawFigure.Path(style, points, closed)
     }
 
     private fun pathComponent(previous: Int, shortBits: Int, absoluteBits: Int, size: Int): Int {
@@ -420,7 +422,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         return value
     }
 
-    private fun orthogonalPath(style: Im4Style): Im4Figure.Path {
+    private fun orthogonalPath(style: RawStyle): RawFigure.Path {
         val closed = r.bit()
         val bits = deltaBits()
         val count = pathCount(closed)
@@ -430,10 +432,10 @@ internal class DocumentDecoder(private val r: DocumentBits) {
             val delta = unZigZag(r.bits(bits))
             points += checked(if (vertical) points.last().moved(0, delta) else points.last().moved(delta, 0))
         }
-        return Im4Figure.Path(style, points, closed)
+        return RawFigure.Path(style, points, closed)
     }
 
-    private fun boundsPath(style: Im4Style, delta: Boolean): Im4Figure.Path {
+    private fun boundsPath(style: RawStyle, delta: Boolean): RawFigure.Path {
         val closed = r.bit()
         val bits = if (delta) deltaBits() else 0
         val count = pathCount(closed)
@@ -443,24 +445,24 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         checked(origin.moved(boundsWidth - 1, boundsHeight - 1))
         val localX = maxOf(1, bitLength(boundsWidth - 1))
         val localY = maxOf(1, bitLength(boundsHeight - 1))
-        var local = Im4Point(0, 0)
-        val points = mutableListOf<Im4Point>()
+        var local = RawPoint(0, 0)
+        val points = mutableListOf<RawPoint>()
         while (points.size < count) {
             local =
                 if (delta && points.isNotEmpty()) {
                     local.moved(unZigZag(r.bits(bits)), unZigZag(r.bits(bits)))
                 } else {
-                    Im4Point(r.bits(localX), r.bits(localY))
+                    RawPoint(r.bits(localX), r.bits(localY))
                 }
             if (local.x !in 0 until boundsWidth || local.y !in 0 until boundsHeight) invalid("Path leaves its bounds")
             points += origin.moved(local.x, local.y)
         }
-        return Im4Figure.Path(style, points, closed)
+        return RawFigure.Path(style, points, closed)
     }
 
     private fun pathCount(closed: Boolean): Long = r.compactUint() + if (closed) 3 else 2
 
-    private fun dotRun(style: Im4Style): List<Im4Figure.Dot> {
+    private fun dotRun(style: RawStyle): List<RawFigure.Dot> {
         val delta = r.bit()
         val bits = if (delta) deltaBits() else 0
         val count = r.compactUint() + 2
@@ -473,11 +475,11 @@ internal class DocumentDecoder(private val r: DocumentBits) {
                     point()
                 }
         }
-        return points.map { counted(Im4Figure.Dot(style, it)) }
+        return points.map { counted(RawFigure.Dot(style, it)) }
     }
 
     /** The third point sits [signedScalar] cells off the middle of the first two, and must land on a cell. */
-    private fun ellipseByDepth(style: Im4Style): Im4Figure.Area {
+    private fun ellipseByDepth(style: RawStyle): RawFigure.Area {
         val first = point()
         val second = point()
         val depth = signedScalar()
@@ -488,10 +490,10 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         val x = (first.x + second.x) / 2.0 - dy / length * depth
         val y = (first.y + second.y) / 2.0 + dx / length * depth
         if (abs(x - round(x)) > 1e-9 || abs(y - round(y)) > 1e-9) invalid("Invalid ellipse depth")
-        return Im4Figure.Area(style, ellipse = true, first, second, Im4Point(round(x).toInt(), round(y).toInt()))
+        return RawFigure.Area(style, ellipse = true, first, second, RawPoint(round(x).toInt(), round(y).toInt()))
     }
 
-    private fun text(state: State): Im4Figure.Text {
+    private fun text(state: State): RawFigure.Text {
         val origin = point()
         val mask = r.bits(3)
         val areaWidth = if (mask and 1 != 0) r.bits(xBits) + 1 else null
@@ -506,10 +508,10 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         if (length > r.remaining) invalid("Text runs past the document")
         val text = TextDecoder(BooleanArray(length.toInt()) { r.bit() }).decode()
         state.text = next
-        return Im4Figure.Text(state.style, origin, areaWidth, next.fontSize, next.align, text, next.font)
+        return RawFigure.Text(state.style, origin, areaWidth, next.fontSize, next.align, text, next.font)
     }
 
-    private fun rasterLayer(): Im4Figure.Raster {
+    private fun rasterLayer(): RawFigure.Raster {
         val origin = point()
         val flags = r.bits(4)
         val length = r.compactUint()
@@ -519,7 +521,7 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         body[0] = (flags shl 4).toByte()
         for (i in 1 until body.size) body[i] = r.bits(8).toByte()
         val image = RasterDecoder(RasterBits(body), profile).decode(flags)
-        return Im4Figure.Raster(origin.x, origin.y, image.width, image.height, image.pixels, image.transparent)
+        return RawFigure.Raster(origin.x, origin.y, image.width, image.height, image.pixels, image.transparent)
     }
 
     private fun deltaBits(): Int = 3 + r.bits(2)
@@ -549,9 +551,9 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         return value
     }
 
-    private fun point() = Im4Point(coordinate(xBits, width), coordinate(yBits, height))
+    private fun point() = RawPoint(coordinate(xBits, width), coordinate(yBits, height))
 
-    private fun deltaPoints(count: Int): List<Im4Point> {
+    private fun deltaPoints(count: Int): List<RawPoint> {
         val bits = deltaBits()
         val points = mutableListOf(point())
         while (points.size < count) {
@@ -560,49 +562,49 @@ internal class DocumentDecoder(private val r: DocumentBits) {
         return points
     }
 
-    private fun checked(point: Im4Point): Im4Point {
+    private fun checked(point: RawPoint): RawPoint {
         if (!inRange(point.x, width) || !inRange(point.y, height)) invalid("Coordinate is out of range")
         return point
     }
 
     /** Checks what a repeat can break: positions, and styles its figure never had when first drawn. */
-    private fun validate(figure: Im4Figure) {
-        if (figure is Im4Figure.Styled && figure.style.strokeWidth > maxOf(width, height)) {
+    private fun validate(figure: RawFigure) {
+        if (figure is RawFigure.Styled && figure.style.strokeWidth > maxOf(width, height)) {
             invalid("Invalid stroke width")
         }
         when (figure) {
-            is Im4Figure.Dot -> {
+            is RawFigure.Dot -> {
                 checked(figure.point)
                 if (figure.style.stroke == null) invalid("Dot has no stroke color")
             }
 
-            is Im4Figure.Line -> listOf(figure.start, figure.end).forEach(::checked)
+            is RawFigure.Line -> listOf(figure.start, figure.end).forEach(::checked)
 
-            is Im4Figure.Area -> {
+            is RawFigure.Area -> {
                 val corners = listOf(figure.first, figure.second, figure.third)
                 corners.forEach(::checked)
                 if (corners.toSet().size < 3) invalid("Area has duplicate points")
             }
 
-            is Im4Figure.Path -> figure.points.forEach(::checked)
+            is RawFigure.Path -> figure.points.forEach(::checked)
 
-            is Im4Figure.Wave -> {
+            is RawFigure.Wave -> {
                 listOf(figure.start, figure.end).forEach(::checked)
                 if (abs(figure.depth) > maxOf(width, height)) invalid("Invalid wave depth")
             }
 
-            is Im4Figure.Text -> {
+            is RawFigure.Text -> {
                 checked(figure.origin)
                 if ((figure.width ?: 0) > width) invalid("Invalid text width")
                 if (figure.fontSize > maxOf(width, height)) invalid("Invalid font size")
             }
 
-            is Im4Figure.Raster -> {
-                checked(Im4Point(figure.x, figure.y))
+            is RawFigure.Raster -> {
+                checked(RawPoint(figure.x, figure.y))
                 if (figure.pixels.size != figure.width * figure.height) invalid("Invalid raster layer pixels")
             }
 
-            is Im4Figure.Group -> figure.figures.forEach(::validate)
+            is RawFigure.Group -> figure.figures.forEach(::validate)
         }
     }
 }

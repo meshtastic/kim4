@@ -214,7 +214,7 @@ jobs:
         run: |
           NOTES=$(scripts/changelog.sh notes "$V")
           cat > release-notes.md <<EOF
-          Decoder for im4, the Meshtastic format for vector and raster images in one packet,
+          Encoder and decoder for im4, the Meshtastic format for vector and raster images in one packet,
           in pure Kotlin Multiplatform with zero runtime dependencies.
 
           \`\`\`kotlin
@@ -265,7 +265,9 @@ jobs:
 
       - name: Test (JVM, Wasm, macOS) and API check
         run: |
-          ./kotlin test -m kim4 -p jvm -p wasmJs -p macosArm64
+          ./kotlin test -m kim4 -p jvm -p macosArm64
+          # Alone, because the Toolchain gives the browser 30 seconds for the whole suite.
+          ./kotlin test -m kim4 -p wasmJs
           ./kotlin check abi -m kim4
 
       # Stages the library, runs the publication gates and, on a dry run, rehearses the upload against a local stand-in
