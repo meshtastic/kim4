@@ -21,11 +21,23 @@ package org.meshtastic.kim4
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 private const val BLACK = 0xff000000.toInt()
 private const val RED = 0xffff0000.toInt()
 
 class SketchTest {
+    @Test
+    fun textNeedsAFontWithASize() {
+        val builder = Im4SketchBuilder(64f, 64f)
+        for (size in floatArrayOf(0f, -8f)) {
+            assertFailsWith<IllegalArgumentException> { builder.text("a", 0f, 0f, size, BLACK) }
+            assertFailsWith<IllegalArgumentException> {
+                builder.text("a", 0f, 0f, size, BLACK, 0, 32f, Im4Align.Left)
+            }
+        }
+    }
+
     @Test
     fun theTopmostElementIsHit() {
         val sketch =

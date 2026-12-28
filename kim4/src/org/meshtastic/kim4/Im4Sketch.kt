@@ -251,15 +251,22 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
         add(SketchElement.Dot(SketchPoint(x, y), argb, diameter))
     }
 
-    /** Text with its top left corner at ([x], [y]), [fontSize] tall, running to the right edge before it wraps. */
+    /**
+     * Text with its top left corner at ([x], [y]), [fontSize] tall, running to the right edge before it wraps.
+     *
+     * @throws IllegalArgumentException when [fontSize] is not over 0.
+     */
     public fun text(text: String, x: Float, y: Float, fontSize: Float, argb: Int) {
         requireFinite(x, y, fontSize)
+        requireFontSize(fontSize)
         label(SketchElement.Label(text, SketchPoint(x, y), fontSize, argb, 0, null, Im4Align.Left))
     }
 
     /**
      * Text in a box [boxWidth] wide with its top left corner at ([x], [y]). [boxArgb] fills the box behind the lines.
      * [align] says which edge of the box each line sits against.
+     *
+     * @throws IllegalArgumentException when [fontSize] is not over 0.
      */
     public fun text(
         text: String,
@@ -272,6 +279,7 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
         align: Im4Align,
     ) {
         requireFinite(x, y, fontSize, boxWidth)
+        requireFontSize(fontSize)
         label(SketchElement.Label(text, SketchPoint(x, y), fontSize, argb, boxArgb, boxWidth, align))
     }
 
@@ -343,6 +351,10 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
  */
 public inline fun im4Sketch(width: Float, height: Float, block: Im4SketchBuilder.() -> Unit): Im4Sketch =
     Im4SketchBuilder(width, height).apply(block).build()
+
+private fun requireFontSize(fontSize: Float) {
+    require(fontSize > 0) { "A font needs a positive size" }
+}
 
 private fun requireFinite(vararg numbers: Float) {
     require(numbers.all { it.isFinite() }) { "Numbers must be finite" }
