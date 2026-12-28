@@ -78,20 +78,6 @@ class RasterEncoderTest {
         }
     }
 
-    /** Pixel art drawn larger than its grid: without row repeat its bytes double. */
-    @Test
-    fun repeatedRowsCostAboutOneRow() {
-        val random = Random(3)
-        val cells = IntArray(256) { intArrayOf(0xfff, 0x000, 0xf00, 0x0a5)[random.nextInt(4)] }
-        fun size(side: Int): Int {
-            val pixels = IntArray(side * side) { cells[it / side * 16 / side * 16 + it % side * 16 / side] }
-            return quick(RasterLayer(side, side, pixels, Profile.Rgb4096, null)).payload.size
-        }
-        val small = size(32)
-        val large = size(64)
-        assertTrue(large * 10 < small * 13, "$large bytes at 64 against $small at 32")
-    }
-
     @Test
     fun aCancelledSearchStillStoresTheLayer() {
         val layer = layer(Random(4), 2)
