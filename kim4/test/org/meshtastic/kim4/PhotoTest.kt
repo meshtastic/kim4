@@ -87,15 +87,18 @@ class PhotoTest {
 
     @Test
     fun coloredLinesStayTheInksColor() {
-        // Blue, and a red that is less than 0.6 darker than white, each as lines thinner than the cells.
-        for (ink in intArrayOf(0x12a, 0xd22)) {
-            val entries = IntArray(256 * 256) { if (it % 256 % 64 in 30..31 || it / 256 % 64 in 30..31) ink else 0xfff }
+        // Blue and red on white, and a red on a green that is as light as it is.
+        for ((ink, ground) in listOf(0x12a to 0xfff, 0xd22 to 0xfff, 0xf00 to 0x0a0)) {
+            val entries =
+                IntArray(256 * 256) { if (it % 256 % 64 in 30..31 || it / 256 % 64 in 30..31) ink else ground }
+            // One pixel of another shade of the ink must not stand for it.
+            entries[30] = ink - 0x100
             val source = source(entries, 256)
 
             assertTrue(source.isBitonal(), "ink $ink")
             val raster = source.raster(48, 48, 2, 0.0, Im4Look.LineArt)
 
-            assertEquals(setOf(ink, 0xfff), raster.entries.toSet())
+            assertEquals(setOf(ink, ground), raster.entries.toSet())
             // The line at pixel 30 is in cell 5.
             assertTrue((0 until 48).all { raster.entries[it * 48 + 5] == ink }, "ink $ink")
         }
