@@ -100,12 +100,13 @@ private fun RawDocument.text(text: RawFigure.Text): Im4Text? {
         y = origin.y.toFloat(),
         boxWidth = (text.width ?: (width - text.origin.x).coerceIn(1, width)).toFloat(),
         fontSize = text.fontSize.toFloat(),
-        align = text.align,
         fontFamily = text.font.family,
         bold = text.font.bold,
         italic = text.font.italic,
         glyphArgb = glyphs,
         boxArgb = box,
+        align = text.align,
+        imageHeight = height,
     )
 }
 

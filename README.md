@@ -34,7 +34,7 @@ draw in order. There are three kinds:
 | --- | --- |
 | `Im4Shape` | tracing its outline into a path, filling it, then stroking it |
 | `Im4Raster` | drawing its bitmap at its place, unsmoothed |
-| `Im4Text` | wrapping it with your font's measurements, then drawing each line |
+| `Im4Text` | laying it out with your font's measurements, then drawing each line |
 
 Positions are in cells from the top left corner, so scale your canvas by its width over
 `document.width` and clip to the image. Colors are `0xAARRGGBB`, and 0 paints nothing.

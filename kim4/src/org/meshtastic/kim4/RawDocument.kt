@@ -127,6 +127,13 @@ internal sealed interface RawFigure {
     data class Group(override val style: RawStyle, val figures: List<Styled>) : Styled
 }
 
+/** Which edge of its box text sits against, in the order the format numbers them. */
+internal enum class Im4Align {
+    Left,
+    Center,
+    Right,
+}
+
 /** The typeface of a [RawFigure.Text]. */
 internal data class RawFont(
     val family: Im4FontFamily = Im4FontFamily.Sans,

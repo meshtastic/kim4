@@ -82,10 +82,10 @@ public class Im4Raster internal constructor(
 }
 
 /**
- * Text in a box whose top left corner is ([x], [y]).
+ * Text in a box whose top left corner is ([x], [y]) and that is [boxWidth] wide.
  *
- * [wrap] breaks it into lines, each [lineHeight] tall. [boxArgb] fills the box behind the lines, which is [boxWidth] by
- * the lines' height, and [glyphArgb] paints the glyphs. Either is 0 when it paints nothing.
+ * [layout] breaks it into lines and places them. [boxArgb] fills the box behind the lines and [glyphArgb] paints the
+ * glyphs. Either is 0 when it paints nothing.
  */
 public class Im4Text internal constructor(
     public val text: String,
@@ -93,26 +93,39 @@ public class Im4Text internal constructor(
     public val y: Float,
     public val boxWidth: Float,
     public val fontSize: Float,
-    public val align: Im4Align,
     public val fontFamily: Im4FontFamily,
     public val bold: Boolean,
     public val italic: Boolean,
     public val glyphArgb: Int,
     public val boxArgb: Int,
+    private val align: Im4Align,
+    private val imageHeight: Int,
 ) : Im4Figure {
-    public val lineHeight: Float = ceil(fontSize * LINE_HEIGHT)
-
-    /** How far a line's baseline lies below the line's top, which centers capitals of the usual height. */
-    public val baseline: Float = (lineHeight + CAP_HEIGHT * fontSize) / 2
-
     /**
-     * Breaks the text into lines that fit [boxWidth]: at line feeds, at spaces, and inside a word that is wider than the
-     * box. A line has no trailing spaces, so its own measured width is the one to align it by.
+     * Breaks the text into lines that fit the box, at line feeds, at spaces, and inside a word that is wider than the
+     * box, and places each one.
      *
-     * [measureWidth] gives the width in cells of a piece of text on one line, in the font the figure is drawn with,
-     * trailing spaces included.
+     * [measureWidth] gives the width in cells of a piece of text on one line, trailing spaces included, in the font the
+     * figure is drawn with.
      */
-    public fun wrap(measureWidth: (String) -> Float): List<String> = wrapText(text, boxWidth, measureWidth)
+    public fun layout(measureWidth: (String) -> Float): Im4TextLayout {
+        val lineHeight = ceil(fontSize * LINE_HEIGHT)
+        // This centers capitals of the usual height in the line.
+        val baseline = (lineHeight + CAP_HEIGHT * fontSize) / 2
+        val lines = wrapText(text, boxWidth, measureWidth)
+        val placed = lines.mapIndexedNotNull { index, line ->
+            val top = y + index * lineHeight
+            if (line.isEmpty() || top >= imageHeight) return@mapIndexedNotNull null
+            val indent =
+                when (align) {
+                    Im4Align.Left -> 0f
+                    Im4Align.Center -> (boxWidth - measureWidth(line)) / 2
+                    Im4Align.Right -> boxWidth - measureWidth(line)
+                }
+            Im4TextLine(line, x + indent, top + baseline)
+        }
+        return Im4TextLayout(lines.size * lineHeight, placed)
+    }
 
     override fun toString(): String = "Im4Text($text)"
 
@@ -123,11 +136,23 @@ public class Im4Text internal constructor(
     }
 }
 
-/** Which edge of its box text sits against. */
-public enum class Im4Align {
-    Left,
-    Center,
-    Right,
+/** An [Im4Text] broken into lines for one font. */
+public class Im4TextLayout internal constructor(
+    /** The height of the box to fill with [Im4Text.boxArgb]. */
+    public val boxHeight: Float,
+    /** The lines to draw, top to bottom. Blank lines and those below the image are left out. */
+    public val lines: List<Im4TextLine>,
+) {
+    override fun toString(): String = "Im4TextLayout($lines)"
+}
+
+/** A line of text to draw from the left end of its baseline, which is at ([x], [baseline]). */
+public class Im4TextLine internal constructor(
+    public val text: String,
+    public val x: Float,
+    public val baseline: Float,
+) {
+    override fun toString(): String = "Im4TextLine($text at $x,$baseline)"
 }
 
 /** The kind of typeface to draw text in. */

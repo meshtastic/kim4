@@ -20,7 +20,6 @@
 package org.meshtastic.kim4.sample
 
 import org.meshtastic.kim4.Im4
-import org.meshtastic.kim4.Im4Align
 import org.meshtastic.kim4.Im4Document
 import org.meshtastic.kim4.Im4FontFamily
 import org.meshtastic.kim4.Im4PathSink
@@ -126,19 +125,9 @@ private fun Graphics2D.draw(text: Im4Text) {
     val style = (if (text.bold) Font.BOLD else 0) or (if (text.italic) Font.ITALIC else 0)
     font = Font(family, style, 1).deriveFont(text.fontSize)
 
-    fun width(string: String) = font.getStringBounds(string, fontRenderContext).width.toFloat()
-    val lines = text.wrap(::width)
+    val layout = text.layout { font.getStringBounds(it, fontRenderContext).width.toFloat() }
     color = Color(text.boxArgb, true)
-    fill(Rectangle2D.Float(text.x, text.y, text.boxWidth, lines.size * text.lineHeight))
+    fill(Rectangle2D.Float(text.x, text.y, text.boxWidth, layout.boxHeight))
     color = Color(text.glyphArgb, true)
-    lines.forEachIndexed { index, line ->
-        val free = text.boxWidth - width(line)
-        val indent =
-            when (text.align) {
-                Im4Align.Left -> 0f
-                Im4Align.Center -> free / 2
-                Im4Align.Right -> free
-            }
-        drawString(line, text.x + indent, text.y + index * text.lineHeight + text.baseline)
-    }
+    for (line in layout.lines) drawString(line.text, line.x, line.baseline)
 }

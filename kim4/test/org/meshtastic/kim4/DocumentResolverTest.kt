@@ -155,8 +155,7 @@ class DocumentResolverTest {
 
     @Test
     fun wrapsAtSpacesAndInsideLongWords() {
-        fun wrap(string: String) =
-            assertIs<Im4Text>(resolve(text(string, width = 5)).figures.single()).wrap { it.length.toFloat() }
+        fun wrap(text: String) = wrapText(text, width = 5f) { it.length.toFloat() }
 
         assertEquals(listOf("ab", "cdef"), wrap("ab cdef"))
         assertEquals(listOf("ab cd", "e"), wrap("ab cd   e"))
@@ -164,8 +163,26 @@ class DocumentResolverTest {
         assertEquals(listOf("   ab", "cd"), wrap("   abcd"))
         assertEquals(listOf("a", "", "b"), wrap("a\r\n\nb"))
 
-        val tooWide = assertIs<Im4Text>(resolve(text("ab", width = 5)).figures.single()).wrap { it.length * 9f }
-        assertEquals(listOf("a", "b"), tooWide)
+        assertEquals(listOf("a", "b"), wrapText("ab", width = 5f) { it.length * 9f })
+    }
+
+    /** Expected values are im4's: a 13 cell line for a 10 cell font, with capitals centered in it. */
+    @Test
+    fun layoutPlacesTheLinesThatShow() {
+        fun lines(align: Im4Align) = assertIs<Im4Text>(
+            resolve(text("ab\n\nabcd" + "\nx".repeat(20), width = 8).copy(align = align)).figures.single(),
+        )
+            .layout { it.length.toFloat() }
+
+        val right = lines(Im4Align.Right)
+        assertEquals(23 * 13f, right.boxHeight)
+        // The third line starts at 26.5, and the eighth of those that show at 91.5.
+        assertEquals(7, right.lines.size)
+        assertEquals(listOf("ab", "abcd"), right.lines.take(2).map { it.text })
+        assertEquals(listOf(6.5f, 4.5f), right.lines.take(2).map { it.x })
+        assertEquals(26.5f + 10.135f, right.lines[1].baseline, absoluteTolerance = 1e-3f)
+        assertEquals(3.5f, lines(Im4Align.Center).lines[0].x)
+        assertEquals(0.5f, lines(Im4Align.Left).lines[0].x)
     }
 
     /** Zero-width characters never fill a line, so measuring the line again for each word would take seconds. */
@@ -173,7 +190,7 @@ class DocumentResolverTest {
     fun wrappingMeasuresEachCharacterAFewTimesAtMost() {
         val hostile = "\u0301\u200b".repeat(3000)
         var measured = 0
-        assertIs<Im4Text>(resolve(text(hostile, width = 5)).figures.single()).wrap {
+        assertIs<Im4Text>(resolve(text(hostile, width = 5)).figures.single()).layout {
             measured += it.length
             0f
         }
