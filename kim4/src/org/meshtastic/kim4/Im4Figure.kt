@@ -129,7 +129,7 @@ public class Im4Text internal constructor(
 
     override fun toString(): String = "Im4Text($text)"
 
-    private companion object {
+    internal companion object {
         /** Those of Inter, the font the format is designed around: cap height, plus its descent above and below. */
         const val CAP_HEIGHT = 0.727f
         const val LINE_HEIGHT = 1.209f
@@ -153,6 +153,14 @@ public class Im4TextLine internal constructor(
     public val baseline: Float,
 ) {
     override fun toString(): String = "Im4TextLine($text at $x,$baseline)"
+}
+
+/** Which edge of its box each line of text sits against. */
+public enum class Im4Align {
+    // The order the format numbers them in.
+    Left,
+    Center,
+    Right,
 }
 
 /** The kind of typeface to draw text in. */

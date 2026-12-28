@@ -40,6 +40,36 @@ public fun Im4.decode(data: NSData): Im4Result {
 }
 
 /**
+ * [Im4SketchBuilder.photo] for a bitmap of 4 bytes a pixel, `premultipliedFirst | byteOrder32Little`, no row padding.
+ *
+ * @throws IllegalArgumentException when [width] or [height] is under 1 or over 4096, or [data] is not
+ * [width] x [height] pixels.
+ */
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+public fun Im4SketchBuilder.photo(data: NSData, width: Int, height: Int) {
+    require(width in 1..4096 && height in 1..4096) { "A photo is 1 to 4096 a side" }
+    val length = width * height * Int.SIZE_BYTES
+    require(data.length.convert<ULong>() == length.toULong()) { "A photo needs width x height pixels" }
+    val pixels = IntArray(width * height)
+    pixels.usePinned { memcpy(it.addressOf(0), data.bytes, data.length.convert()) }
+    for (i in pixels.indices) pixels[i] = unpremultiplied(pixels[i])
+    photo(pixels, width, height)
+}
+
+private fun unpremultiplied(argb: Int): Int {
+    val alpha = argb ushr 24
+    if (alpha == 0) return 0
+
+    fun plain(shift: Int) = minOf((argb ushr shift and 0xff) * 255 / alpha, 255) shl shift
+    return (alpha shl 24) or plain(16) or plain(8) or plain(0)
+}
+
+/** The document as `Data`, for the `im4` field of a `PacketMedia` message. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, UnsafeNumber::class)
+public fun Im4Encoding.toData(): NSData =
+    toByteArray().usePinned { NSData.create(bytes = it.addressOf(0), length = byteCount.convert()) }
+
+/**
  * The colors in one block, for a `CGImage` with 4 bytes a pixel and the bitmap info
  * `CGImageAlphaInfo.premultipliedFirst | CGBitmapInfo.byteOrder32Little`. Copies on every call, so keep the image.
  */
