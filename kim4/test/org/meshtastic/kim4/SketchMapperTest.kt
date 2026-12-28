@@ -40,6 +40,18 @@ class SketchMapperTest {
     }
 
     @Test
+    fun anArrowHeadIsOneJoinedStrokeWithTheShaftBehindItsPoint() {
+        val arrow =
+            mapped { arrow(10.5f, 30.5f, 50.5f, 30.5f, BLACK, 4f) }.figures.single() as RawFigure.Group
+        val (shaft, head) = arrow.figures
+        // Head strokes of 3 widths at 150 degrees: 10.4 cells back and 6 to either side of the point.
+        val points = (head as RawFigure.Path).points
+        assertContentEquals(listOf(40, 36, 50, 30, 40, 24), points.flatMap { listOf(it.x, it.y) })
+        // Its square end is 2 cells long, and the point extends from 4 cells back.
+        assertEquals(RawPoint(46, 30), (shaft as RawFigure.Line).end)
+    }
+
+    @Test
     fun anEllipseFillsItsRectangle() {
         val area = mapped { ellipse(10f, 20f, 50f, 40f, BLACK, 0, 1f) }.figures.single() as RawFigure.Area
         assertTrue(area.ellipse)

@@ -218,7 +218,10 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
         add(SketchElement.Line(SketchPoint(x1, y1), SketchPoint(x2, y2), argb, strokeWidth, arrow = false))
     }
 
-    /** A straight line with an arrow head at ([x2], [y2]). The head's two strokes are 3 stroke widths long. */
+    /**
+     * A straight line with an arrow head at ([x2], [y2]): two strokes 3 stroke widths long, joined in a point
+     * there.
+     */
     public fun arrow(x1: Float, y1: Float, x2: Float, y2: Float, argb: Int, strokeWidth: Float) {
         requireFinite(x1, y1, x2, y2, strokeWidth)
         add(SketchElement.Line(SketchPoint(x1, y1), SketchPoint(x2, y2), argb, strokeWidth, arrow = true))
@@ -424,10 +427,17 @@ private fun SketchElement.Line.segments(): List<Pair<SketchPoint, SketchPoint>> 
     return listOf(start to end) + head.map { end to it }
 }
 
+/** The mitered point of an arrow reaches a stroke width past its end, half of which the margin does not cover. */
+private fun SketchElement.Line.point(): List<SketchPoint> {
+    if (!arrow || start == end) return emptyList()
+    val scale = strokeWidth / 2 / hypot(end.x - start.x, end.y - start.y)
+    return listOf(SketchPoint(end.x + (end.x - start.x) * scale, end.y + (end.y - start.y) * scale))
+}
+
 private fun SketchElement.bounds(sketchWidth: Float): Im4Bounds = when (this) {
     is SketchElement.Stroke -> around(points, strokeWidth / 2)
 
-    is SketchElement.Line -> around(segments().flatMap { listOf(it.first, it.second) }, strokeWidth / 2)
+    is SketchElement.Line -> around(segments().flatMap { listOf(it.first, it.second) } + point(), strokeWidth / 2)
 
     is SketchElement.Box -> around(listOf(topLeft, bottomRight), strokeWidth / 2)
 

@@ -176,11 +176,31 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         val shaft = segment(start, end, color, width)
         if (!line.arrow || shaft !is RawFigure.Line) return shaft
         // The head is measured in cells, so that it stays 3 times as long as the stroke is drawn wide.
+        val (left, right) =
+            arrowHead(start.middle(), end.middle(), (ARROW_HEAD * width).toFloat()).map { cell(it.x, it.y) }
+        // One path, so that the two strokes meet in a mitered point and not in two square ends.
+        val points = listOf(left, end, right).let { all -> all.filterIndexed { i, p -> i == 0 || p != all[i - 1] } }
         val head =
-            arrowHead(start.middle(), end.middle(), (ARROW_HEAD * width).toFloat()).map {
-                RawFigure.Line(shaft.style, end, cell(it.x, it.y))
+            if (points.size < 3) {
+                RawFigure.Line(shaft.style, points.first(), points.last())
+            } else {
+                RawFigure.Path(shaft.style, points, closed = false)
             }
-        return RawFigure.Group(shaft.style, listOf(shaft) + head)
+        return RawFigure.Group(shaft.style, listOf(RawFigure.Line(shaft.style, start, neck(start, end, width)), head))
+    }
+
+    /**
+     * Where the shaft of an arrow stops. Its square end at [end] would show on both sides of the point, so it stops
+     * [width] cells short, which the head still covers. A shaft no longer than that keeps its end.
+     */
+    private fun neck(start: RawPoint, end: RawPoint, width: Int): RawPoint {
+        val dx = (end.x - start.x).toFloat()
+        val dy = (end.y - start.y).toFloat()
+        val length = hypot(dx, dy)
+        val tip = end.middle()
+        val neck = cell(tip.x - dx / length * width, tip.y - dy / length * width)
+        val forward = (neck.x - start.x) * dx + (neck.y - start.y) * dy
+        return if (forward > 0) neck else end
     }
 
     private fun box(box: SketchElement.Box): RawFigure.Styled? {
