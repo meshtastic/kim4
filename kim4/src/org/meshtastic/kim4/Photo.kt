@@ -28,21 +28,17 @@ private const val MID_GRAY = 0.18
 private const val KMEANS_PASSES = 4
 private const val LABEL_PASSES = 4
 private const val DITHER_STRENGTH = 0.5
-private const val LINE_ART_CONTRAST = 0.5
 private const val MAX_COLORS = 16
 private const val GRAPHIC_COLORS = 8
 private const val GRAPHIC_COVER = 0.99
-private const val BITONAL_CONTRAST = 0.6
+private const val BITONAL_DISTANCE = 0.35
 private const val BITONAL_RADIUS = 0.1
 private const val BITONAL_COVER = 0.9
 private const val BITONAL_SAMPLE = 7
 
-/** Dark ink under this share of line art is thin lines, which keep a cell from [INK_COVER] of it on. */
+/** Ink under this share of line art is thin lines, which keep a cell from [INK_COVER] of it on. */
 private const val THIN_INK = 0.2
 private const val INK_COVER = 0.3
-
-private const val BLACK = 0x000
-private const val WHITE = 0xfff
 
 /**
  * A photo as cells: [entries] are rgb4096 values row by row, in [colors] colors. [error] and [structure] score it
@@ -93,8 +89,9 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
             if (look == Im4Look.Dithered) {
                 dither(linear, width, palette, paletteLab)
             } else {
-                thinInkLabels(linear, palette, look) ?: smoothedLabels(oklab(linear), width, paletteLab, lambda)
+                smoothedLabels(oklab(linear), width, paletteLab, lambda)
             }
+        if (look == Im4Look.LineArt) keepThinInk(linear, palette, labels)
         val entries = IntArray(labels.size) { palette[labels[it]] }
         val used = entries.toSet().size.coerceIn(2, MAX_COLORS)
         return PhotoRaster(width, height, entries, used) { score(entries, width, height) }
@@ -110,38 +107,64 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         return counts.values.sortedDescending().take(GRAPHIC_COLORS).sum() >= GRAPHIC_COVER * width * height
     }
 
-    /** Whether the photo is close to two colors far apart in lightness, as drawings, documents and codes are. */
-    fun isBitonal(width: Int, height: Int): Boolean {
-        val lab = oklab(image(width, height))
-        val sample = DoubleArray((width * height + BITONAL_SAMPLE - 1) / BITONAL_SAMPLE * 3) {
+    /**
+     * The two colors that stand for the photo at reference size, the one of fewer pixels first: each the most frequent
+     * color of its cluster. [apart] is the Oklab distance between the cluster centers, and [close] the share of pixels
+     * near one of them.
+     */
+    private class TwoColors(val palette: IntArray, val apart: Double, val close: Double)
+
+    private val twoColors by lazy {
+        val image = image(reference.width, reference.height)
+        val lab = oklab(image)
+        val pixels = lab.size / 3
+        val sample = DoubleArray((pixels + BITONAL_SAMPLE - 1) / BITONAL_SAMPLE * 3) {
             lab[it / 3 * BITONAL_SAMPLE * 3 + it % 3]
         }
         val centers = medianCut(sample, 2)
-        if (centers.size < 6) return false
-        val labels = kmeans(lab, centers)
-        if (abs(centers[0] - centers[3]) < BITONAL_CONTRAST) return false
-        val close = labels.indices.count { distance(lab, it, centers, labels[it]) < BITONAL_RADIUS * BITONAL_RADIUS }
-        return close >= BITONAL_COVER * labels.size
+        val entries = entries(image)
+        if (centers.size < 6) {
+            TwoColors(intArrayOf(entries[0]), 0.0, 1.0)
+        } else {
+            val labels = kmeans(lab, centers)
+            val clusters = List(2) { label -> entries.filterIndexed { i, _ -> labels[i] == label } }
+            val palette = clusters.filter { it.isNotEmpty() }.sortedBy { it.size }
+                .map { cluster -> counts(cluster.toIntArray()).maxBy { it.value }.key }
+            val close =
+                labels.indices.count { distance(lab, it, centers, labels[it]) < BITONAL_RADIUS * BITONAL_RADIUS }
+            TwoColors(
+                palette.distinct().toIntArray(),
+                sqrt(distance(centers, 0, centers, 1)),
+                close.toDouble() / pixels,
+            )
+        }
     }
+
+    /** Whether the photo is close to two colors far apart, as drawings, documents and codes are. */
+    fun isBitonal(): Boolean = twoColors.apart >= BITONAL_DISTANCE && twoColors.close >= BITONAL_COVER
 
     /** Whether [raster] gives every cell the profile's color nearest to it, which no other colors improve on. */
     fun isExact(raster: PhotoRaster): Boolean =
         entries(image(raster.width, raster.height)).contentEquals(raster.entries)
 
     /**
-     * The labels of line art with a little dark ink, or null for anything else. The nearest color would ask a cell to
-     * be nearly all ink, which loses a line thinner than a cell. [palette] has the ink first.
+     * Adds to the ink of line art with little of it. The nearest color asks a cell to be nearly all of a dark ink,
+     * which loses a line thinner than a cell. [palette] has the ink first.
      */
-    private fun thinInkLabels(linear: DoubleArray, palette: IntArray, look: Im4Look): IntArray? {
-        if (look != Im4Look.LineArt || palette.size != 2) return null
-        fun luminance(rgb: DoubleArray, at: Int) = 0.2126 * rgb[at] + 0.7152 * rgb[at + 1] + 0.0722 * rgb[at + 2]
-        val ink = luminance(linearOf4096(palette[0]), 0)
-        val ground = luminance(linearOf4096(palette[1]), 0)
-        val cover = DoubleArray(linear.size / 3) {
-            ((ground - luminance(linear, it * 3)) / (ground - ink)).coerceIn(0.0, 1.0)
+    private fun keepThinInk(linear: DoubleArray, palette: IntArray, labels: IntArray) {
+        if (palette.size != 2) return
+        val ink = linearOf4096(palette[0])
+        val ground = linearOf4096(palette[1])
+        val away = DoubleArray(3) { ink[it] - ground[it] }
+        val length = away.sumOf { it * it }
+        // How far each cell is from the ground's color towards the ink's.
+        val cover = DoubleArray(labels.size) { cell ->
+            var along = 0.0
+            for (channel in 0 until 3) along += (linear[cell * 3 + channel] - ground[channel]) * away[channel]
+            (along / length).coerceIn(0.0, 1.0)
         }
-        if (cover.average() >= THIN_INK) return null
-        return IntArray(cover.size) { if (cover[it] >= INK_COVER) 0 else 1 }
+        if (cover.average() >= THIN_INK) return
+        for (cell in labels.indices) if (cover[cell] >= INK_COVER) labels[cell] = 0
     }
 
     /** The adjusted crop averaged down to [width] x [height] in linear light, 3 numbers a pixel. */
@@ -253,22 +276,9 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
             counts(entries(linear)).entries.sortedByDescending { it.value }.take(colors).map { it.key }.toIntArray()
 
         // The photo's own colors: cells of a thin line are never as dark as the line.
-        Im4Look.LineArt -> lineArtPalette(entries(image(reference.width, reference.height)))
+        Im4Look.LineArt -> twoColors.palette
 
         else -> quantize(linear, colors)
-    }
-
-    /** Black and white, or the darkest and lightest color of a photo that has little contrast. */
-    private fun lineArtPalette(entries: IntArray): IntArray {
-        val found = entries.distinct()
-        val lab = oklab(found.flatMap { linearOf4096(it).asList() }.toDoubleArray())
-        val dark = found.indices.minBy { lab[it * 3] }
-        val light = found.indices.maxBy { lab[it * 3] }
-        return if (lab[light * 3] - lab[dark * 3] < LINE_ART_CONTRAST) {
-            intArrayOf(found[dark], found[light]).distinct().toIntArray()
-        } else {
-            intArrayOf(BLACK, WHITE)
-        }
     }
 
     /** Median cut in Oklab, k-means, then each color as the linear light mean of its pixels. */

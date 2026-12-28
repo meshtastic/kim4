@@ -22,6 +22,7 @@ package org.meshtastic.kim4
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PhotoTest {
     /** The photo whose cells are [entries], [width] a row. */
@@ -64,6 +65,22 @@ class PhotoTest {
             IntArray(16 * 16) { if (inBlock(it)) 0x999 else 0x888 },
             source.raster(16, 16, 2, 0.03, Im4Look.Photo).entries,
         )
+    }
+
+    @Test
+    fun coloredLinesStayTheInksColor() {
+        // Blue, and a red that is less than 0.6 darker than white, each as lines thinner than the cells.
+        for (ink in intArrayOf(0x12a, 0xd22)) {
+            val entries = IntArray(256 * 256) { if (it % 256 % 64 in 30..31 || it / 256 % 64 in 30..31) ink else 0xfff }
+            val source = source(entries, 256)
+
+            assertTrue(source.isBitonal(), "ink $ink")
+            val raster = source.raster(48, 48, 2, 0.0, Im4Look.LineArt)
+
+            assertEquals(setOf(ink, 0xfff), raster.entries.toSet())
+            // The line at pixel 30 is in cell 5.
+            assertTrue((0 until 48).all { raster.entries[it * 48 + 5] == ink }, "ink $ink")
+        }
     }
 
     @Test
