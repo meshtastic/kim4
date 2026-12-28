@@ -108,8 +108,11 @@ public class Im4Text internal constructor(
     /**
      * Breaks the text into lines that fit [boxWidth]: at line feeds, at spaces, and inside a word that is wider than the
      * box. A line has no trailing spaces, so its own measured width is the one to align it by.
+     *
+     * [measureWidth] gives the width in cells of a piece of text on one line, in the font the figure is drawn with,
+     * trailing spaces included.
      */
-    public fun wrap(measurer: Im4TextMeasurer): List<String> = wrapText(text, boxWidth, measurer)
+    public fun wrap(measureWidth: (String) -> Float): List<String> = wrapText(text, boxWidth, measureWidth)
 
     override fun toString(): String = "Im4Text($text)"
 
@@ -118,12 +121,6 @@ public class Im4Text internal constructor(
         const val CAP_HEIGHT = 0.727f
         const val LINE_HEIGHT = 1.209f
     }
-}
-
-/** Measures text in the font a figure is drawn with. */
-public fun interface Im4TextMeasurer {
-    /** The width of [text] on one line, in cells, trailing spaces included. */
-    public fun width(text: String): Float
 }
 
 /** Which edge of its box text sits against. */

@@ -23,14 +23,14 @@ package org.meshtastic.kim4
 
 private fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\u00a0' || c == '\u3000' || c in '\u2000'..'\u200b'
 
-internal fun wrapText(text: String, width: Float, measurer: Im4TextMeasurer): List<String> =
-    text.replace("\r", "").split('\n').flatMap { wrapParagraph(it, width, measurer) }
+internal fun wrapText(text: String, width: Float, measureWidth: (String) -> Float): List<String> =
+    text.replace("\r", "").split('\n').flatMap { wrapParagraph(it, width, measureWidth) }
 
 /**
  * Adds up widths rather than measuring each line as it grows, so the cost stays in proportion to the text however many
  * words end up on one line.
  */
-private fun wrapParagraph(paragraph: String, width: Float, measurer: Im4TextMeasurer): List<String> {
+private fun wrapParagraph(paragraph: String, width: Float, measureWidth: (String) -> Float): List<String> {
     val lines = mutableListOf<String>()
     var start = 0
     var used = 0f
@@ -52,7 +52,7 @@ private fun wrapParagraph(paragraph: String, width: Float, measurer: Im4TextMeas
     var at = 0
     while (at < paragraph.length) {
         val end = paragraph.runEnd(at)
-        val runWidth = measurer.width(paragraph.substring(at, end))
+        val runWidth = measureWidth(paragraph.substring(at, end))
         if (isSpace(paragraph[at])) {
             used += runWidth
         } else {
@@ -64,7 +64,7 @@ private fun wrapParagraph(paragraph: String, width: Float, measurer: Im4TextMeas
                 var from = at
                 while (from < end) {
                     val to = from + if (paragraph[from].isHighSurrogate() && from + 1 < end) 2 else 1
-                    add(from, measurer.width(paragraph.substring(from, to)))
+                    add(from, measureWidth(paragraph.substring(from, to)))
                     from = to
                 }
             }
