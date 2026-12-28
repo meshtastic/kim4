@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package org.meshtastic.kim4
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * The larger runs of [FitTest] and the two encoder reference tests, and a test too slow for the other targets. IM4_FUZZ_CASES sets
+ * how many further sketches are fitted; a large number also repeats the slowest check on more photos.
+ */
+class FitFuzzTest {
+    private val cases = System.getenv("IM4_FUZZ_CASES")?.toInt()
+
+    @Test
+    fun moreSketchesStayWithinTheirBudgetsAndDecode() {
+        for (seed in FIT_CASES until FIT_CASES + (cases ?: DEFAULT_CASES)) {
+            checkBudgets(seed)
+            checkDecodes(seed)
+        }
+    }
+
+    @Test
+    fun moreBytesNeverGiveFewerCells() {
+        checkMoreBytesGiveNoFewerCells(3 until 10)
+    }
+
+    @Test
+    fun resultsOnlyGetBetterWithEveryCandidate() {
+        for (seed in 0 until minOf(4, 1 + (cases ?: 0) / 100)) checkResultsGetBetter(seed)
+    }
+
+    @Test
+    fun theOtherRastersEncodeAsTheReferenceDoes() {
+        checkRasterBodies { it % STRIDE != 0 }
+    }
+
+    @Test
+    fun theOtherDocumentsEncodeAsTheReferenceDoes() {
+        checkDocuments { it % STRIDE != 0 }
+    }
+
+    /** White block letters on a green board over busy scenery, so that the letters need cells and the rest colors. */
+    private fun sign(): IntArray {
+        val scenery = picture(7, 256)
+        val letters =
+            listOf(
+                "111100010010001111",
+                "100100101011011001",
+                "100001001010101111",
+                "100001111010001100",
+                "111101001010001100",
+            )
+        return IntArray(256 * 256) {
+            val x = it % 256
+            val y = it / 256
+            val column = (x - 56) / 8
+            val row = (y - 92) / 14
+            val ink = x >= 56 && y >= 92 && column < 18 && row < 5 && letters[row][column] == '1'
+            when {
+                ink -> -1
+                x in 36..219 && y in 70..185 -> 0xff006e3c.toInt()
+                else -> scenery[it]
+            }
+        }
+    }
+
+    @Test
+    fun aSignKeepsATwoColorAlternative() {
+        val result = assertIs<Im4EncodeResult.Encoded>(Im4Encoder.fit(photoSketch(sign(), 256, 256), 217))
+        val winner = result.encoding
+
+        fun band(encoding: Im4Encoding) = listOf(2, 4, 8, 16).indexOfFirst { encoding.photoColors <= it }
+        val bands = result.alternatives.map(::band)
+        assertFalse(band(winner) in bands, "$winner and ${result.alternatives}")
+        assertEquals(bands.distinct(), bands, "${result.alternatives}")
+        if (winner.photoColors == 2) return
+        val twoColors = assertNotNull(result.alternatives.find { it.photoColors == 2 }, "${result.alternatives}")
+        if (winner.photoColors >= 5) {
+            assertTrue(twoColors.document.width >= 1.5 * winner.document.width, "$twoColors beside $winner")
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_CASES = 10
+    }
+}

@@ -29,20 +29,7 @@ private const val SHOWN = 5
 class DocumentEncoderReferenceTest {
     @Test
     fun vectorDocumentsEncodeAsTheReferenceDoes() {
-        val fixtures = CaseReader(ENCODED_DOCUMENTS)
-        val wrong = mutableListOf<String>()
-        var count = 0
-        while (fixtures.hasNext()) {
-            val expected = fixtures.next()
-            val document = DocumentDecoder(DocumentBits(expected)).decode()
-            val actual = document.encode { error("The fixtures have no raster layers") }
-            if (!actual.contentEquals(expected)) {
-                wrong += "case $count: ${expected.toHexString()} came out ${actual.toHexString()}"
-            }
-            count++
-        }
-        assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} of $count documents differ")
-        assertEquals(ENCODED_DOCUMENTS_CASES, count)
+        checkDocuments { it % STRIDE == 0 }
     }
 
     // The documents hold decoded texts, so only this sees line breaks and combining marks before they are composed.
@@ -62,6 +49,25 @@ class DocumentEncoderReferenceTest {
         assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} of $count texts differ")
         assertEquals(ENCODED_TEXTS_CASES, count)
     }
+}
+
+/** Encodes the documents of the fixture cases [wanted] picks by number, which must give the reference's bytes. */
+internal fun checkDocuments(wanted: (Int) -> Boolean) {
+    val fixtures = CaseReader(ENCODED_DOCUMENTS)
+    val wrong = mutableListOf<String>()
+    var count = 0
+    while (fixtures.hasNext()) {
+        val expected = fixtures.next()
+        val number = count++
+        if (!wanted(number)) continue
+        val document = DocumentDecoder(DocumentBits(expected)).decode()
+        val actual = document.encode { error("The fixtures have no raster layers") }
+        if (!actual.contentEquals(expected)) {
+            wrong += "case $number: ${expected.toHexString()} came out ${actual.toHexString()}"
+        }
+    }
+    assertEquals(emptyList(), wrong.take(SHOWN), "${wrong.size} of $count documents differ")
+    assertEquals(ENCODED_DOCUMENTS_CASES, count)
 }
 
 /** Reads the streams scripts/gen_encoder_fixtures.py writes. */
