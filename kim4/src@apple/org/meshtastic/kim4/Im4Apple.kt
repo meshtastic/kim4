@@ -20,10 +20,13 @@
 package org.meshtastic.kim4
 
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.plus
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.create
@@ -40,20 +43,22 @@ public fun Im4.decode(data: NSData): Im4Result {
 }
 
 /**
- * [Im4SketchBuilder.photo] for a bitmap of 4 bytes a pixel, `premultipliedFirst | byteOrder32Little`, no row padding.
+ * [Im4Photo] for a bitmap of 4 bytes a pixel, `premultipliedFirst | byteOrder32Little`, no row padding. It reads
+ * [data] a row at a time, so there is no second copy of the photo at its full size.
  *
  * @throws IllegalArgumentException when [width] or [height] is under 1 or over 4096, or [data] is not
  * [width] x [height] pixels.
  */
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
-public fun Im4SketchBuilder.photo(data: NSData, width: Int, height: Int) {
+public fun Im4Photo.Companion.fromData(data: NSData, width: Int, height: Int): Im4Photo {
     require(width in 1..4096 && height in 1..4096) { "A photo is 1 to 4096 a side" }
-    val length = width * height * Int.SIZE_BYTES
-    require(data.length.convert<ULong>() == length.toULong()) { "A photo needs width x height pixels" }
-    val pixels = IntArray(width * height)
-    pixels.usePinned { memcpy(it.addressOf(0), data.bytes, data.length.convert()) }
-    for (i in pixels.indices) pixels[i] = unpremultiplied(pixels[i])
-    photo(pixels, width, height)
+    val rowBytes = width * Int.SIZE_BYTES
+    require(data.length.convert<ULong>() == (rowBytes * height).toULong()) { "A photo needs width x height pixels" }
+    val bytes = checkNotNull(data.bytes).reinterpret<ByteVar>()
+    return Im4Photo(width, height) { y, into ->
+        into.usePinned { memcpy(it.addressOf(0), bytes + y.toLong() * rowBytes, rowBytes.convert()) }
+        for (i in into.indices) into[i] = unpremultiplied(into[i])
+    }
 }
 
 private fun unpremultiplied(argb: Int): Int {

@@ -129,7 +129,7 @@ object FitTiming {
                 graphics.dispose()
                 scaled.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH)
             }
-        return Im4SketchBuilder(320f, 240f).apply { photo(argb, WIDTH, HEIGHT) }.build()
+        return Im4SketchBuilder(320f, 240f).apply { photo(Im4Photo(argb, WIDTH, HEIGHT)) }.build()
     }
 
     /** A gradient with flat discs and a little noise. */

@@ -53,9 +53,9 @@ class Im4AppleTest {
         val bytes = "0000ffff80000080".hexToByteArray()
         val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.convert()) }
 
-        val sketch = Im4SketchBuilder(2f, 1f).apply { photo(data, 2, 1) }.build()
+        val photo = Im4Photo.fromData(data, 2, 1)
 
-        assertContentEquals(intArrayOf(0xffff0000.toInt(), 0x800000ff.toInt()), sketch.photo?.argb)
+        assertContentEquals(intArrayOf(0xffff0000.toInt(), 0x800000ff.toInt()), photo.pixels)
     }
 
     /** Core Graphics reads each pixel as blue, green, red, alpha. */

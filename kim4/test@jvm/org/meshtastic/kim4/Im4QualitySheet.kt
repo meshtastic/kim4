@@ -57,7 +57,7 @@ object Im4QualitySheet {
         val argb = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
         val sketch =
             Im4SketchBuilder(image.width.toFloat(), image.height.toFloat())
-                .apply { photo(argb, image.width, image.height) }
+                .apply { photo(Im4Photo(argb, image.width, image.height)) }
                 .build()
         val tiles = mutableListOf(Tile(scaled(image), listOf("$name ${image.width}x${image.height}")))
         write(tiles.single().image, File(out, "$name-source.png"))

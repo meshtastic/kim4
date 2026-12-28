@@ -27,8 +27,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-private const val MAX_PHOTO_SIDE = 4096
-
 /** The average advance of a character as a share of the font size, for text that no font has measured. */
 private const val ADVANCE = 0.55f
 
@@ -132,22 +130,16 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
     }
 
     /**
-     * The photo under everything drawn. Pixels are 0xAARRGGBB row by row and are copied; a translucent pixel is
-     * blended with the background. Give the photo as large as you have it, up to 4096 a side: the encoder resamples
-     * it once. A second call replaces the photo and clears [photoCrop] and [photoAdjust].
-     *
-     * @throws IllegalArgumentException when [width] or [height] is under 1 or over 4096, or [argb] is not
-     * [width] x [height] long.
+     * The photo under everything drawn, blended with the background where it is translucent. A second call replaces
+     * the photo and clears [photoCrop] and [photoAdjust].
      */
-    public fun photo(argb: IntArray, width: Int, height: Int) {
+    public fun photo(photo: Im4Photo) {
         checkNoStroke()
-        require(width in 1..MAX_PHOTO_SIDE && height in 1..MAX_PHOTO_SIDE) { "A photo is 1 to 4096 a side" }
-        require(argb.size == width * height) { "A photo needs width x height pixels" }
-        photo = SketchPhoto(argb.copyOf(), width, height, 0f, 0f, width.toFloat(), height.toFloat(), 0f, 0f, 0f)
+        this.photo = SketchPhoto(photo, 0f, 0f, photo.width.toFloat(), photo.height.toFloat(), 0f, 0f, 0f)
     }
 
     /**
-     * The part of the photo that fills the sketch, in the photo's pixels. It is stretched to the sketch's shape, so
+     * The part of the photo that fills the sketch, in the pixels of the [Im4Photo] as it was given. It is stretched to the sketch's shape, so
      * give it that shape. The whole photo until set. Parts outside the photo show the background.
      *
      * @throws IllegalStateException without a photo.
@@ -361,9 +353,7 @@ internal fun paints(argb: Int): Boolean = argb ushr 24 >= 128
 
 /** A sketch's photo, its crop in the photo's pixels, and its adjustments from -1 to 1. [argb] is never written. */
 internal data class SketchPhoto(
-    val argb: IntArray,
-    val width: Int,
-    val height: Int,
+    val image: Im4Photo,
     val left: Float,
     val top: Float,
     val right: Float,

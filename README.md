@@ -33,7 +33,7 @@ colors.
 
 ```kotlin
 val sketch = im4Sketch(canvas.width, canvas.height) {
-    photo(pixels, bitmap.width, bitmap.height)
+    photo(picked) // Im4Photo(pixels, bitmap.width, bitmap.height), built once
     photoCrop(120f, 0f, 1320f, 900f)
     arrow(40f, 200f, 180f, 90f, 0xFFDD2222.toInt(), 6f)
     text("On my way", 16f, 260f, 28f, 0xFFFFFFFF.toInt())

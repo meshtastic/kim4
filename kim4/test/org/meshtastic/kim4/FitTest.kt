@@ -60,7 +60,7 @@ internal fun fitCase(seed: Int): FitCase {
     val base = if (seed / 3 % 3 == 0) Im4Document(32, 24, 0, emptyList(), emptyList(), seed) else null
     val builder = Im4SketchBuilder(width, height)
     val hasPhoto = base == null && seed % 10 == 5
-    if (hasPhoto) builder.photo(picture(seed, 48), 48, 48)
+    if (hasPhoto) builder.photo(Im4Photo(picture(seed, 48), 48, 48))
     val texts = mutableListOf<String>()
 
     fun x() = random.nextFloat() * width
@@ -112,7 +112,9 @@ internal fun picture(seed: Int, side: Int): IntArray {
 
 /** A photo sketch of the first [height] rows of [argb]. A wide one is quicker to fit, as it is scored smaller. */
 internal fun photoSketch(argb: IntArray, width: Int, height: Int): Im4Sketch =
-    Im4SketchBuilder(width.toFloat(), height.toFloat()).apply { photo(argb.copyOf(width * height), width, height) }
+    Im4SketchBuilder(width.toFloat(), height.toFloat()).apply {
+        photo(Im4Photo(argb.copyOf(width * height), width, height))
+    }
         .build()
 
 private fun encodings(result: Im4EncodeResult): List<Im4Encoding> = when (result) {

@@ -78,7 +78,7 @@ object Im4EncodeDump {
         val (width, height) = listOf(320f to 320f, 320f to 240f, 240f to 320f)[random.nextInt(3)]
         val builder = Im4SketchBuilder(width, height)
         val hasPhoto = seed % 2 == 0
-        if (hasPhoto) builder.photo(picture(random), PHOTO_SIDE, PHOTO_SIDE)
+        if (hasPhoto) builder.photo(Im4Photo(picture(random), PHOTO_SIDE, PHOTO_SIDE))
 
         fun x() = random.nextFloat() * width
         fun y() = random.nextFloat() * height

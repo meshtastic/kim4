@@ -75,6 +75,12 @@ internal class PhotoRaster(
 internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, private val reference: Grid) {
     // A transparent background has no color to blend with, so white stands in.
     private val background = if (paints(backgroundArgb)) backgroundArgb else -1
+
+    // The crop in the pixels the photo keeps.
+    private val left = photo.left.toDouble() * photo.image.keptWidth / photo.image.width
+    private val right = photo.right.toDouble() * photo.image.keptWidth / photo.image.width
+    private val top = photo.top.toDouble() * photo.image.keptHeight / photo.image.height
+    private val bottom = photo.bottom.toDouble() * photo.image.keptHeight / photo.image.height
     private val images = mutableMapOf<Pair<Int, Int>, DoubleArray>()
     private val palettes = mutableMapOf<List<Any>, IntArray>()
     private val scorer by lazy {
@@ -147,8 +153,8 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
 
     /** The crop in linear light, reduced once, or null when it is small enough to resample from as it is. */
     private val reduced: Linear? by lazy {
-        val across = photo.right.toDouble() - photo.left
-        val down = photo.bottom.toDouble() - photo.top
+        val across = right - left
+        val down = bottom - top
         // Never under the reference size where the crop has that much, however long and thin it is.
         val scale =
             maxOf(
@@ -180,10 +186,11 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     }
 
     private fun resampleSource(width: Int, height: Int): DoubleArray {
-        val columns = spans(photo.left.toDouble(), photo.right.toDouble(), width, photo.width)
-        val rows = spans(photo.top.toDouble(), photo.bottom.toDouble(), height, photo.height)
+        val image = photo.image
+        val columns = spans(left, right, width, image.keptWidth)
+        val rows = spans(top, bottom, height, image.keptHeight)
         return areaAverage(columns, rows) { line, at, column, row, weight ->
-            val color = blend(photo.argb[row * photo.width + column])
+            val color = blend(image.pixels[row * image.keptWidth + column])
             line[at] += weight * LINEAR[color ushr 16 and 0xff]
             line[at + 1] += weight * LINEAR[color ushr 8 and 0xff]
             line[at + 2] += weight * LINEAR[color and 0xff]

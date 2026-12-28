@@ -28,7 +28,7 @@ class PhotoTest {
     private fun source(entries: IntArray, width: Int): PhotoSource {
         val argb = IntArray(entries.size) { Profile.Rgb4096.argb(entries[it]) }
         val height = entries.size / width
-        val photo = SketchPhoto(argb, width, height, 0f, 0f, width.toFloat(), height.toFloat(), 0f, 0f, 0f)
+        val photo = SketchPhoto(Im4Photo(argb, width, height), 0f, 0f, width.toFloat(), height.toFloat(), 0f, 0f, 0f)
         return PhotoSource(photo, -1, Grid(width, height, 0.75))
     }
 
@@ -69,7 +69,7 @@ class PhotoTest {
     @Test
     fun theCropIsWhatIsResampled() {
         val argb = IntArray(8 * 4) { if (it % 8 < 4) 0xffff0000.toInt() else 0xff0000ff.toInt() }
-        val photo = SketchPhoto(argb, 8, 4, 4f, 0f, 8f, 4f, 0f, 0f, 0f)
+        val photo = SketchPhoto(Im4Photo(argb, 8, 4), 4f, 0f, 8f, 4f, 0f, 0f, 0f)
 
         val raster = PhotoSource(photo, -1, Grid(4, 4, 0.75)).raster(4, 4, 2, 0.0, Im4Look.Photo)
 
