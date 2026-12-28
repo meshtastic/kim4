@@ -1,0 +1,78 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package org.meshtastic.kim4
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+
+class PhotoTest {
+    /** The photo whose cells are [entries], [width] a row. */
+    private fun source(entries: IntArray, width: Int): PhotoSource {
+        val argb = IntArray(entries.size) { Profile.Rgb4096.argb(entries[it]) }
+        val height = entries.size / width
+        val photo = SketchPhoto(argb, width, height, 0f, 0f, width.toFloat(), height.toFloat(), 0f, 0f, 0f)
+        return PhotoSource(photo, -1, Grid(width, height, 0.75))
+    }
+
+    @Test
+    fun anImageOfFewColorsKeepsThem() {
+        val colors = intArrayOf(0x123, 0xc84, 0x5af, 0xeee)
+        val entries = IntArray(32 * 32) { colors[(it % 32 / 4 + it / 32 / 4) % 4] }
+
+        val raster = source(entries, 32).raster(32, 32, 4, 0.0, Im4Look.Photo)
+
+        assertContentEquals(entries, raster.entries)
+    }
+
+    @Test
+    fun halvingAveragesInLinearLight() {
+        val checker = intArrayOf(0x000, 0xfff, 0xfff, 0x000)
+
+        val raster = source(checker, 2).raster(1, 1, 2, 0.0, Im4Look.Photo)
+
+        // Half the light of white is sRGB 188, which is level 11. Half of the sRGB number is level 7.
+        assertEquals(0xbbb, raster.entries.single())
+    }
+
+    @Test
+    fun smoothingRemovesASpeck() {
+        fun inBlock(cell: Int) = cell % 16 in 8..11 && cell / 16 in 8..11
+        val speck = 3 * 16 + 3
+        val entries = IntArray(16 * 16) { if (it == speck || inBlock(it)) 0x999 else 0x888 }
+        val source = source(entries, 16)
+
+        assertContentEquals(entries, source.raster(16, 16, 2, 0.0, Im4Look.Photo).entries)
+        assertContentEquals(
+            IntArray(16 * 16) { if (inBlock(it)) 0x999 else 0x888 },
+            source.raster(16, 16, 2, 0.03, Im4Look.Photo).entries,
+        )
+    }
+
+    @Test
+    fun theCropIsWhatIsResampled() {
+        val argb = IntArray(8 * 4) { if (it % 8 < 4) 0xffff0000.toInt() else 0xff0000ff.toInt() }
+        val photo = SketchPhoto(argb, 8, 4, 4f, 0f, 8f, 4f, 0f, 0f, 0f)
+
+        val raster = PhotoSource(photo, -1, Grid(4, 4, 0.75)).raster(4, 4, 2, 0.0, Im4Look.Photo)
+
+        assertContentEquals(IntArray(16) { 0x00f }, raster.entries)
+    }
+}
