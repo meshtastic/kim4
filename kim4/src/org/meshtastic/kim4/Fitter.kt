@@ -280,50 +280,64 @@ internal class Fitter(
             sizes += candidate to (best?.size ?: MIN_SIDE)
         }
 
-        /** The candidates found, best first: each error over the least of all, color and structure added. */
-        private fun ranked(): List<Found> {
-            val error = found.minOf { it.error }.coerceAtLeast(TINY)
-            val loss = found.minOf { 1 - it.structure }.coerceAtLeast(TINY)
-            return found.sortedWith(
+        /** [entries] best first: each error over the least of all [among], color and structure added. */
+        private fun ranked(entries: List<Found>, among: List<Found>): List<Found> {
+            val error = among.minOf { it.error }.coerceAtLeast(TINY)
+            val loss = among.minOf { 1 - it.structure }.coerceAtLeast(TINY)
+            return entries.sortedWith(
                 compareBy<Found> { it.error / error + (1 - it.structure) / loss }
                     .thenByDescending { it.size }
                     .thenBy { it.candidate.colors },
             )
         }
 
-        private fun band(found: Found) = BANDS.indexOfFirst { found.candidate.colors <= it }
+        private fun band(found: Found) = BANDS.indexOfFirst { found.encoding.photoColors <= it }
 
-        /** The winner, then the best of each other band of color counts. */
-        private fun picks(): List<Found> {
-            val ranked = ranked()
+        /**
+         * The winner of [entries], then the best of each other band of color counts, without those that have no more
+         * colors and fewer cells than another pick.
+         */
+        private fun picks(entries: List<Found>, among: List<Found> = entries): List<Found> {
+            val ranked = ranked(entries, among)
             val winner = ranked.first()
             val others = ranked.filter { band(it) != band(winner) }.distinctBy(::band)
-            return listOf(winner) + others.sortedBy(::band)
+            val picks = listOf(winner) + others.sortedBy(::band)
+            return picks.filter { pick ->
+                pick === winner ||
+                    picks.none { it.encoding.photoColors >= pick.encoding.photoColors && it.size > pick.size }
+            }
         }
 
         private fun publishBest() {
-            val picks = picks()
+            val picks = picks(found)
             // While the search runs, only a new winner is news.
             if (picks.first().encoding !== published.firstOrNull()) publish(picks.map { it.encoding })
         }
 
-        /** The thorough search at the size each pick has, then at each size up while it fits. */
+        /**
+         * The thorough search at the size each pick has, then at each size up while it fits. Scores swing from one
+         * size to the next, so the picks are ranked anew over all of them.
+         */
         suspend fun SequenceScope<Unit>.refine() {
             if (found.isEmpty()) return
-            val picks = picks()
-            val encodings = picks.map { it.encoding }.toMutableList()
-            publish(encodings)
-            for ((index, pick) in picks.withIndex()) {
+            val picks = picks(found)
+            publish(picks.map { it.encoding })
+            val refined = mutableListOf<Found>()
+            for (pick in picks) {
+                // The quick encoding stands until the thorough one of the same cells replaces it.
+                var atStart = pick
                 var size = pick.size
                 while (size <= MAX_PHOTO_CELLS) {
                     yield(Unit)
                     val raster = raster(pick.candidate, size)
                     val encoding = attempt(grid(size), raster, quick = false, simplified = false, look) ?: break
-                    encodings[index] = encoding
-                    publish(encodings)
+                    val entry = Found(pick.candidate, size, encoding, raster.error, raster.structure)
+                    if (size == pick.size) atStart = entry else refined += entry
                     size++
                 }
+                refined += atStart
             }
+            publish(picks(refined, found + refined).map { it.encoding })
         }
     }
 

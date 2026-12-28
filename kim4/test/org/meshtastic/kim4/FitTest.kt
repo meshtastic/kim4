@@ -163,10 +163,14 @@ internal fun checkDecodes(seed: Int) {
 }
 
 /** Over a session on photo [seed] the winner never gets worse, and the whole fit ends where the steps do. */
-internal fun checkResultsGetBetter(seed: Int, photoColors: Int = 0) {
+internal fun checkResultsGetBetter(
+    seed: Int,
+    photoColors: Int = 0,
+    budget: Int = intArrayOf(100, 217, 163, 217)[seed],
+) {
     val sketch = photoSketch(picture(seed, 96), 96, 24)
     val options =
-        Im4EncodeOptionsBuilder(intArrayOf(100, 217, 163, 217)[seed]).apply { photoColors(photoColors) }.build()
+        Im4EncodeOptionsBuilder(budget).apply { photoColors(photoColors) }.build()
     val source = PhotoSource(assertNotNull(sketch.photo), sketch.backgroundArgb, Grid(256, 64, 0.75))
 
     fun score(encoding: Im4Encoding): Score {
@@ -186,13 +190,12 @@ internal fun checkResultsGetBetter(seed: Int, photoColors: Int = 0) {
         if (session.advance()) winners += assertIs<Im4EncodeResult.Encoded>(session.result).encoding
     }
     for ((last, next) in winners.zipWithNext()) {
-        val refit = next.photoColors == last.photoColors && next.document.width >= last.document.width
         val before = score(last)
         val after = score(next)
         val dominated =
             after.error >= before.error && after.structure <= before.structure &&
                 (after.error > before.error || after.structure < before.structure)
-        assertFalse(!refit && dominated, "seed $seed: $next after $last")
+        assertFalse(dominated, "seed $seed: $next after $last")
     }
     assertTrue(session.isRefined, "seed $seed")
 
@@ -238,8 +241,9 @@ class FitTest {
 
     @Test
     fun resultsOnlyGetBetter() {
-        // One color count, so that a slow target tries 5 candidates and not 40. test@jvm runs them all.
-        checkResultsGetBetter(0, photoColors = 4)
+        // One color count, so that a slow target tries 5 candidates and not 40. test@jvm runs them all. On this photo
+        // the thorough search's largest size scores worse on both counts than the quick winner.
+        checkResultsGetBetter(5, photoColors = 8, budget = 100)
     }
 
     @Test
