@@ -180,7 +180,20 @@ internal class RasterBlockWriter(private val profile: Profile, private val palet
         return foreground
     }
 
+    // A search stores one block with the same few palettes in one algorithm after another.
+    private var indexedPixels: IntArray? = null
+    private val indexed = mutableListOf<Pair<IntArray, IntArray?>>()
+
     private fun indices(pixels: IntArray, colors: IntArray): IntArray? {
+        if (pixels !== indexedPixels) {
+            indexedPixels = pixels
+            indexed.clear()
+        }
+        for (i in indexed.indices) if (indexed[i].first.contentEquals(colors)) return indexed[i].second
+        return findIndices(pixels, colors).also { indexed += colors to it }
+    }
+
+    private fun findIndices(pixels: IntArray, colors: IntArray): IntArray? {
         var highest = 0
         for (color in colors) if (color > highest) highest = color
         val index = IntArray(highest + 1) { -1 }
@@ -545,15 +558,27 @@ private const val RIGHT = 1
 private abstract class RowsWriter(protected val values: IntArray, protected val line: Int, protected val bits: Int) {
     protected val rows = values.size / line
 
-    /** What [row] holds at [x] if it repeats the row above, shifted by [shift]. */
-    protected fun predicted(row: Int, x: Int, shift: Int): Int =
-        if (row == 0) 0 else values[(row - 1) * line + (x + shift + line) % line]
+    // Every trial of a body asks for the same rows again.
+    // A row is predicted from the one above, shifted by a pixel either way, and the first from a row of zeros.
+    private val changed = arrayOfNulls<IntArray>(rows * 3)
 
-    protected fun changes(row: Int, shift: Int): IntArray {
+    protected fun changes(row: Int, shift: Int): IntArray =
+        changed[row * 3 + shift + 1] ?: findChanges(row, shift).also { changed[row * 3 + shift + 1] = it }
+
+    private fun findChanges(row: Int, shift: Int): IntArray {
         var count = 0
-        val changed = IntArray(line)
-        for (x in 0 until line) if (values[row * line + x] != predicted(row, x, shift)) changed[count++] = x
-        return changed.copyOf(count)
+        val found = IntArray(line)
+        val start = row * line
+        if (row == 0) {
+            for (x in 0 until line) if (values[x] != 0) found[count++] = x
+        } else {
+            var from = (shift + line) % line
+            for (x in 0 until line) {
+                if (values[start + x] != values[start - line + from]) found[count++] = x
+                if (++from == line) from = 0
+            }
+        }
+        return found.copyOf(count)
     }
 
     protected fun value(w: RasterBitWriter, row: Int, x: Int) = w.bits(values[row * line + x], bits)
@@ -567,7 +592,7 @@ private abstract class RowsWriter(protected val values: IntArray, protected val 
     /** Rows from [start] that each equal the one above; a virtual first row is all zeros. */
     protected fun repeats(start: Int): Int {
         var row = start
-        while (row < rows && (0 until line).all { values[row * line + it] == predicted(row, it, SAME) }) row++
+        while (row < rows && changes(row, SAME).isEmpty()) row++
         return row - start
     }
 

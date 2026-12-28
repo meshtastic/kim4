@@ -30,6 +30,14 @@ internal class RasterBitWriter {
 
     fun bits(value: Int, count: Int) {
         if ((bitLength + count + 7) / 8 > bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, bytes.size + 8))
+        val used = bitLength and 7
+        if (used + count <= 8) {
+            if (count == 0) return
+            val at = bitLength shr 3
+            bytes[at] = (bytes[at].toInt() or ((value and ((1 shl count) - 1)) shl used)).toByte()
+            bitLength += count
+            return
+        }
         var rest = value
         var left = count
         while (left > 0) {
