@@ -2,9 +2,8 @@
 
 The generators here carry [jp-bennett/im4](https://github.com/jp-bennett/im4) over to
 Kotlin. Every generated file comes from commit
-[`968f500e`](https://github.com/jamesarich/im4/commit/968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9), on a
-fork: im4 `b5db0f5` plus the format's limits, which are proposed in
-[im4#4](https://github.com/jp-bennett/im4/pull/4). Move the pin to im4 itself once that merges.
+[`968f500e`](https://github.com/jp-bennett/im4/commit/968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9), which set the
+format's limits.
 
 | Script | Writes |
 | --- | --- |
@@ -18,7 +17,7 @@ fork: im4 `b5db0f5` plus the format's limits, which are proposed in
 You need the Dart SDK. The two raster corpora take up to half an hour each.
 
 ```shell
-git clone https://github.com/jamesarich/im4 && cd im4
+git clone https://github.com/jp-bennett/im4 && cd im4
 git checkout 968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9
 dart pub get
 dart run tool/cpp_corpus.dart build/corpus/main

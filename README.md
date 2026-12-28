@@ -133,7 +133,7 @@ is rejected as `Invalid` when, with its repeats expanded, it passes any of these
 | raster pixels, all layers together | 262144 |
 | nested groups | 8 |
 
-They're proposed for the format in [im4#4](https://github.com/jp-bennett/im4/pull/4).
+They're the format's own, set in [im4#4](https://github.com/jp-bennett/im4/pull/4).
 
 ## Install
 

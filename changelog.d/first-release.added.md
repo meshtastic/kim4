@@ -6,5 +6,4 @@
   `PacketMedia.im4_base`. Both are experimental until the Meshtastic protobufs are final.
 - An XCFramework for Swift Package Manager covers iOS, macOS, tvOS, watchOS, visionOS and Mac Catalyst. In Swift,
   `Im4.decode` takes a `Data` and `Im4Raster.argbData()` gives one.
-- The im4 format is still a draft and its limits are [proposed](https://github.com/jp-bennett/im4/pull/4), so a later
-  0.x release may follow a change to either.
+- The im4 format is still a draft, so a later 0.x release may follow a change to it.
