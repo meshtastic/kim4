@@ -1,0 +1,333 @@
+/*
+ * Copyright (c) 2026 Meshtastic LLC
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package org.meshtastic.kim4
+
+import kotlin.concurrent.Volatile
+import kotlin.math.abs
+
+private const val MIN_SIDE = 12
+private const val MAX_PHOTO_CELLS = 80
+private const val DETECT_SIDE = 64
+private const val REFERENCE_SIDE = 256
+private const val PHOTO_EPSILON = 0.75
+private const val FIRST_LAMBDA = 0.006
+private const val MAX_COLORS = 16
+private const val TINY = 1e-9
+private val FIRST_COLORS = listOf(4, 8)
+private val LAMBDAS = listOf(0.0, 0.002, 0.006, 0.015, 0.03)
+private val AUTO_COLORS = listOf(2, 3, 4, 5, 6, 8, 12, 16)
+private val PHOTO_COLORS = listOf(4, 5, 6, 8, 12, 16)
+private val GRAY_COLORS = listOf(2, 3, 4, 6, 8, 12, 16)
+
+/** The last color count of each band an alternative is picked from. */
+private val BANDS = listOf(2, 4, 8, MAX_COLORS)
+
+/** A drawing's attempts, finest first: cells along the long side, and how far a thinned stroke may stray. */
+private val LADDER =
+    listOf(96 to 0.5, 96 to 1.0, 64 to 0.5, 64 to 1.0, 64 to 1.5, 48 to 1.0, 48 to 1.5, 32 to 1.0, 32 to 1.5, 32 to 2.5)
+
+/** One way to quantize the photo. */
+internal data class Candidate(val colors: Int, val lambda: Double)
+
+/** A candidate at the largest size found to fit. */
+private class Found(
+    val candidate: Candidate,
+    val size: Int,
+    val encoding: Im4Encoding,
+    val error: Double,
+    val structure: Double,
+)
+
+/**
+ * The search behind an [Im4EncodeSession]. Each [advance] runs [steps] to its next pause, with at most one attempt at
+ * encoding in between. [only] replaces the photo candidates of the look.
+ */
+internal class Fitter(
+    private val sketch: Im4Sketch,
+    private val options: Im4EncodeOptions,
+    private val only: List<Candidate>? = null,
+) {
+    var result: Im4EncodeResult = Im4EncodeResult.Pending()
+        private set
+
+    var isRefined: Boolean = false
+        private set
+
+    @Volatile
+    private var cancelled = false
+
+    val isFinished: Boolean
+        get() = cancelled || isRefined
+
+    private var changed = false
+    private var closest: Im4Encoding? = null
+    private var published = emptyList<Im4Encoding>()
+
+    private val steps =
+        iterator {
+            val photo = sketch.photo
+            if (photo == null) drawing() else photo(photo)
+        }
+
+    fun advance(): Boolean {
+        if (isFinished) return false
+        changed = false
+        if (steps.hasNext()) steps.next()
+        return changed
+    }
+
+    fun cancel() {
+        cancelled = true
+    }
+
+    /** Makes [encodings], the winner first, the result, unless it already is or the session was cancelled. */
+    private fun publish(encodings: List<Im4Encoding>) {
+        val distinct = encodings.distinctBy { it.toByteArray().asList() }
+        if (cancelled || distinct == published) return
+        published = distinct
+        result = Im4EncodeResult.Encoded(distinct.first(), distinct.drop(1))
+        changed = true
+    }
+
+    private fun tooBig() {
+        if (cancelled) return
+        result = Im4EncodeResult.TooBig(closest)
+        changed = true
+    }
+
+    /** The encoding of one attempt, or null when it is over the budget or past a limit of the format. */
+    @OptIn(ExperimentalIm4Api::class)
+    private fun attempt(
+        grid: Grid,
+        photo: PhotoRaster?,
+        quick: Boolean,
+        simplified: Boolean,
+        look: Im4Look,
+    ): Im4Encoding? {
+        val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
+        val bytes =
+            raw.encode { encodeRaster(it.width, it.height, it.pixels, raw.profile, quick) { cancelled } }
+        val fits = bytes.size <= options.maxBytes
+        val smallest = closest
+        if (!fits && smallest != null && smallest.byteCount <= bytes.size) return null
+        val document = Im4.decode(bytes).documentOrNull ?: return null
+        val baseId = options.base?.baseId ?: 0
+        val encoding = Im4Encoding(bytes, document, photo?.colors ?: 0, simplified, baseId, look)
+        if (fits) return encoding
+        closest = encoding
+        return null
+    }
+
+    private suspend fun SequenceScope<Unit>.drawing() {
+        val base = options.base
+        val look = if (options.look == Im4Look.Auto) Im4Look.Photo else options.look
+        // A base fixes the size, which leaves only the thinning to give up.
+        val rungs = if (base == null) LADDER else LADDER.distinctBy { it.second }
+        for ((index, rung) in rungs.withIndex()) {
+            val (side, epsilon) = rung
+            val grid =
+                if (base == null) {
+                    gridFor(side, sketch.width, sketch.height, epsilon)
+                } else {
+                    Grid(base.width, base.height, epsilon)
+                }
+            val encoding = attempt(grid, null, quick = true, simplified = index > 0, look)
+            if (encoding != null) {
+                publish(listOf(encoding))
+                isRefined = true
+                return
+            }
+            if (index < rungs.lastIndex) yield(Unit)
+        }
+        tooBig()
+        isRefined = true
+    }
+
+    private suspend fun SequenceScope<Unit>.photo(photo: SketchPhoto) {
+        val reference = gridFor(REFERENCE_SIDE, sketch.width, sketch.height, PHOTO_EPSILON)
+        val search = PhotoSearch(PhotoSource(photo, sketch.backgroundArgb, reference))
+        with(search) {
+            quick()
+            refine()
+        }
+        isRefined = true
+    }
+
+    private inner class PhotoSearch(private val source: PhotoSource) {
+        private val look =
+            when {
+                options.look != Im4Look.Auto -> options.look
+                source.isGraphic(grid(DETECT_SIDE).width, grid(DETECT_SIDE).height) -> Im4Look.Graphic
+                else -> Im4Look.Photo
+            }
+        private val colors =
+            when {
+                options.photoColors != 0 -> listOf(options.photoColors)
+                look == Im4Look.Graphic -> listOf(MAX_COLORS)
+                look == Im4Look.LineArt -> listOf(2)
+                look == Im4Look.BlackAndWhite || look == Im4Look.Dithered -> GRAY_COLORS
+                options.look == Im4Look.Auto -> AUTO_COLORS
+                else -> PHOTO_COLORS
+            }
+        private val lambdas =
+            when (look) {
+                Im4Look.Graphic, Im4Look.Dithered -> listOf(0.0)
+                Im4Look.LineArt -> listOf(0.0, FIRST_LAMBDA)
+                else -> LAMBDAS
+            }
+        private val found = mutableListOf<Found>()
+
+        /** The size each searched candidate reached, [MIN_SIDE] for one that fits at none. */
+        private val sizes = mutableListOf<Pair<Candidate, Int>>()
+
+        private fun grid(size: Int) = gridFor(size, sketch.width, sketch.height, PHOTO_EPSILON)
+
+        private fun raster(candidate: Candidate, size: Int): PhotoRaster {
+            val grid = grid(size)
+            return source.raster(grid.width, grid.height, candidate.colors, candidate.lambda, look)
+        }
+
+        /** The two candidates that give the first result: two middle color counts, smoothed where the look is. */
+        private fun first(): List<Candidate> {
+            val middle =
+                if (colors.containsAll(FIRST_COLORS)) {
+                    FIRST_COLORS
+                } else {
+                    listOf(colors[(colors.size - 1) / 2], colors[colors.size / 2]).distinct()
+                }
+            val lambda = if (FIRST_LAMBDA in lambdas) FIRST_LAMBDA else lambdas.first()
+            return middle.map { Candidate(it, lambda) }
+        }
+
+        suspend fun SequenceScope<Unit>.quick() {
+            val first = only ?: first()
+            val rest =
+                if (only != null) {
+                    emptyList()
+                } else {
+                    colors.flatMap { k -> lambdas.map { Candidate(k, it) } } - first.toSet()
+                }
+            val all = first + rest
+            for ((index, candidate) in all.withIndex()) {
+                search(candidate)
+                if (index >= first.lastIndex && found.isNotEmpty()) publishBest()
+                if (index < all.lastIndex) yield(Unit)
+            }
+            if (found.isEmpty()) tooBig()
+        }
+
+        /** Bisects for the largest size that fits, starting at the size of the nearest candidate already searched. */
+        private suspend fun SequenceScope<Unit>.search(candidate: Candidate) {
+            val hint =
+                sizes.minByOrNull { (other, _) ->
+                    abs(colors.indexOf(other.colors) - colors.indexOf(candidate.colors)) +
+                        abs(lambdas.indexOf(other.lambda) - lambdas.indexOf(candidate.lambda))
+                }?.second
+            val search = SizeSearch(hint)
+            var best: Found? = null
+            while (true) {
+                val size = search.next()
+                val raster = raster(candidate, size)
+                val encoding = attempt(grid(size), raster, quick = true, simplified = false, look)
+                if (encoding != null) best = Found(candidate, size, encoding, raster.error, raster.structure)
+                search.record(encoding != null)
+                if (search.isDone) break
+                yield(Unit)
+            }
+            best?.let { found += it }
+            sizes += candidate to (best?.size ?: MIN_SIDE)
+        }
+
+        /** The candidates found, best first: each error over the least of all, color and structure added. */
+        private fun ranked(): List<Found> {
+            val error = found.minOf { it.error }.coerceAtLeast(TINY)
+            val loss = found.minOf { 1 - it.structure }.coerceAtLeast(TINY)
+            return found.sortedWith(
+                compareBy<Found> { it.error / error + (1 - it.structure) / loss }
+                    .thenByDescending { it.size }
+                    .thenBy { it.candidate.colors },
+            )
+        }
+
+        private fun band(found: Found) = BANDS.indexOfFirst { found.candidate.colors <= it }
+
+        /** The winner, then the best of each other band of color counts. */
+        private fun picks(): List<Found> {
+            val ranked = ranked()
+            val winner = ranked.first()
+            val others = ranked.filter { band(it) != band(winner) }.distinctBy(::band)
+            return listOf(winner) + others.sortedBy(::band)
+        }
+
+        private fun publishBest() {
+            val picks = picks()
+            // While the search runs, only a new winner is news.
+            if (picks.first().encoding !== published.firstOrNull()) publish(picks.map { it.encoding })
+        }
+
+        /** The thorough search at the size each pick has, then at each size up while it fits. */
+        suspend fun SequenceScope<Unit>.refine() {
+            if (found.isEmpty()) return
+            val picks = picks()
+            val encodings = picks.map { it.encoding }.toMutableList()
+            publish(encodings)
+            for ((index, pick) in picks.withIndex()) {
+                var size = pick.size
+                while (size <= MAX_PHOTO_CELLS) {
+                    yield(Unit)
+                    val raster = raster(pick.candidate, size)
+                    val encoding = attempt(grid(size), raster, quick = false, simplified = false, look) ?: break
+                    encodings[index] = encoding
+                    publish(encodings)
+                    size++
+                }
+            }
+        }
+    }
+
+    /** A bisection of 12 to 80 that, given a [hint], first looks near it in steps that double. */
+    private class SizeSearch(private val hint: Int?) {
+        private var fits = MIN_SIDE - 1
+        private var fails = MAX_PHOTO_CELLS + 1
+        private var probe = 0
+        private var step = 1
+
+        val isDone: Boolean
+            get() = fails - fits == 1
+
+        fun next(): Int {
+            val middle = (fits + fails) / 2
+            probe =
+                when {
+                    hint == null -> middle
+                    probe == 0 -> hint
+                    fails > MAX_PHOTO_CELLS -> minOf(MAX_PHOTO_CELLS, fits + step)
+                    fits < MIN_SIDE -> maxOf(MIN_SIDE, fails - step)
+                    else -> middle
+                }
+            return probe
+        }
+
+        fun record(fitted: Boolean) {
+            if (fitted) fits = probe else fails = probe
+            if (probe != hint) step *= 2
+        }
+    }
+}
