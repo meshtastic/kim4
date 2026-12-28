@@ -45,9 +45,6 @@ internal class PhotoRaster(
     val colors: Int,
     measure: () -> Score,
 ) {
-    constructor(width: Int, height: Int, entries: IntArray, colors: Int, error: Double, structure: Double) :
-        this(width, height, entries, colors, { Score(error, structure) })
-
     private val score by lazy(measure)
 
     val error: Double
