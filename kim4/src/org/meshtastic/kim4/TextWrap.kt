@@ -55,16 +55,18 @@ private fun wrapParagraph(paragraph: String, width: Float, measurer: Im4TextMeas
         val runWidth = measurer.width(paragraph.substring(at, end))
         if (isSpace(paragraph[at])) {
             used += runWidth
-        } else if (runWidth <= width + TOLERANCE) {
-            add(at, runWidth)
         } else {
-            // Wider than the box, so it gets its own line and breaks between characters.
             breakUnlessFits(at, runWidth)
-            var from = at
-            while (from < end) {
-                val to = from + if (paragraph[from].isHighSurrogate() && from + 1 < end) 2 else 1
-                add(from, measurer.width(paragraph.substring(from, to)))
-                from = to
+            if (used + runWidth <= width + TOLERANCE) {
+                add(at, runWidth)
+            } else {
+                // Wider than the room on a line of its own, so it breaks between characters.
+                var from = at
+                while (from < end) {
+                    val to = from + if (paragraph[from].isHighSurrogate() && from + 1 < end) 2 else 1
+                    add(from, measurer.width(paragraph.substring(from, to)))
+                    from = to
+                }
             }
         }
         at = end

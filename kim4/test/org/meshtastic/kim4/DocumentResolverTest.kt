@@ -161,6 +161,7 @@ class DocumentResolverTest {
         assertEquals(listOf("ab", "cdef"), wrap("ab cdef"))
         assertEquals(listOf("ab cd", "e"), wrap("ab cd   e"))
         assertEquals(listOf("a", "bcdef", "gh"), wrap("a bcdefgh"))
+        assertEquals(listOf("   ab", "cd"), wrap("   abcd"))
         assertEquals(listOf("a", "", "b"), wrap("a\r\n\nb"))
 
         val tooWide = assertIs<Im4Text>(resolve(text("ab", width = 5)).figures.single()).wrap { it.length * 9f }
