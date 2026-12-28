@@ -73,11 +73,18 @@ jobs:
           # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
           ./kotlin do koverAgent -m kim4
 
-      - name: Tests (JVM with Kover, Wasm, linuxX64)
+      - name: Tests (JVM with Kover, linuxX64)
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
-          title: "Linux: JVM, Wasm, linuxX64"
-          args: -m kim4 -p jvm -p wasmJs -p linuxX64 --jvm-args="$(cat build/kover/kim4.jvm-args)"
+          title: "Linux: JVM, linuxX64"
+          args: -m kim4 -p jvm -p linuxX64 --jvm-args="$(cat build/kover/kim4.jvm-args)"
+
+      # Alone, because the Toolchain gives the browser 30 seconds for the whole suite.
+      - name: Tests (Wasm)
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        with:
+          title: "Linux: Wasm"
+          args: -m kim4 -p wasmJs
 
       # The Toolchain links the js test executable but has no task that runs it.
       - name: Tests (js, Node)

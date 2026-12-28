@@ -33,6 +33,84 @@ import kotlin.test.assertTrue
 
 private const val BLACK = 0xff000000.toInt()
 
+/** Captions that a sketch shows whole are whole on grids of [sides] too, whatever the font. */
+internal fun checkCaptions(sides: IntProgression) {
+    for ((width, height) in listOf(320f to 320f, 320f to 240f)) {
+        for (text in listOf("On my way", "WOW MOM", "Meet at the north trailhead camp")) {
+            for (fontSize in floatArrayOf(14f, 21.7f, 36f)) {
+                for (advance in floatArrayOf(0.3f, 0.5f, 0.7f, 0.9f, 1f, 1.2f)) {
+                    checkCaption(sides, width, height, text, fontSize, advance)
+                }
+            }
+        }
+    }
+}
+
+/** Boxed and unboxed, at each side of the sketch and between, on grids of [sides]. */
+private fun checkCaption(
+    sides: IntProgression,
+    width: Float,
+    height: Float,
+    text: String,
+    fontSize: Float,
+    advance: Float,
+) {
+    fun measure(size: Float) = { line: String -> line.length * size * advance }
+    val own = measure(fontSize)(text) * 1.01f
+    // Without a box, no font is taken to be wider than its size for a character.
+    for (boxWidth in if (advance > 1) listOf(own, width) else listOf(null, own, width)) {
+        for (align in if (boxWidth == null) listOf(Im4Align.Left) else Im4Align.entries) {
+            val share = align.ordinal / 2f
+            for (across in floatArrayOf(0f, 0.5f, 1f)) {
+                val x = across * (width - (boxWidth ?: own))
+                val wide = boxWidth ?: (width - x)
+                val lines = wrapText(text, wide, measure(fontSize))
+                val tall = lines.size * fontSize * 1.209f
+                for (down in floatArrayOf(0f, 0.5f, 1f)) {
+                    val y = down * (height - tall)
+                    // Only captions that the sketch shows whole.
+                    val shown =
+                        x >= 0 && y >= 0 && lines.all {
+                            val start = x + share * (wide - measure(fontSize)(it))
+                            start >= 0 && start + measure(fontSize)(it) <= width + 0.01f
+                        }
+                    if (!shown) continue
+                    val sketch =
+                        Im4SketchBuilder(width, height).apply {
+                            if (boxWidth == null) {
+                                text(text, x, y, fontSize, BLACK)
+                            } else {
+                                text(text, x, y, fontSize, BLACK, 0, boxWidth, align)
+                            }
+                        }.build()
+                    for (side in sides) {
+                        val grid = gridFor(side, width, height, 0.75)
+                        val label = sketch.toDocument(grid, null, false).figures.single() as RawFigure.Text
+                        val box = (label.width ?: (grid.width - label.origin.x)).toFloat()
+                        val drawn = wrapText(text, box, measure(label.fontSize.toFloat()))
+                        val at = {
+                            "$text $fontSize x $advance, $align $boxWidth at $x,$y on ${grid.width}: " +
+                                "${label.origin} ${label.width} ${label.fontSize}"
+                        }
+                        // A box of a font of one cell may be wider than the grid.
+                        if (wide / fontSize <= grid.width) assertTrue(drawn.size <= lines.size, at())
+                        // Nor can a font be smaller than that.
+                        if (fontSize * side / width < 1) continue
+                        val bottom = label.origin.y + drawn.size * ceil(label.fontSize * 1.209f)
+                        // Lines are counted at no more than a size for a character, to know how high they reach.
+                        assertTrue(label.origin.y >= 0 && (advance > 1 || bottom <= grid.height), at())
+                        for (line in drawn) {
+                            val length = measure(label.fontSize.toFloat())(line)
+                            val start = label.origin.x + share * (box - length)
+                            assertTrue(start >= -0.01f && start + length <= grid.width + 0.01f, at())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 class SketchMapperTest {
     @Test
     fun aPointNamesTheCellItFallsIn() {
@@ -125,73 +203,8 @@ class SketchMapperTest {
 
     @Test
     fun aCaptionKeepsItsLinesInsideTheImageInAnyFont() {
-        for ((width, height) in listOf(320f to 320f, 320f to 240f)) {
-            for (text in listOf("On my way", "WOW MOM", "Meet at the north trailhead camp")) {
-                for (fontSize in floatArrayOf(14f, 21.7f, 36f)) {
-                    for (advance in floatArrayOf(0.3f, 0.5f, 0.7f, 0.9f, 1f, 1.2f)) {
-                        checkCaption(width, height, text, fontSize, advance)
-                    }
-                }
-            }
-        }
-    }
-
-    /** Boxed and unboxed, at each side of the sketch and between, on every grid the search uses. */
-    private fun checkCaption(width: Float, height: Float, text: String, fontSize: Float, advance: Float) {
-        fun measure(size: Float) = { line: String -> line.length * size * advance }
-        val own = measure(fontSize)(text) * 1.01f
-        // Without a box, no font is taken to be wider than its size for a character.
-        for (boxWidth in if (advance > 1) listOf(own, width) else listOf(null, own, width)) {
-            for (align in if (boxWidth == null) listOf(Im4Align.Left) else Im4Align.entries) {
-                val share = align.ordinal / 2f
-                for (across in floatArrayOf(0f, 0.5f, 1f)) {
-                    val x = across * (width - (boxWidth ?: own))
-                    val wide = boxWidth ?: (width - x)
-                    val lines = wrapText(text, wide, measure(fontSize))
-                    val tall = lines.size * fontSize * 1.209f
-                    for (down in floatArrayOf(0f, 0.5f, 1f)) {
-                        val y = down * (height - tall)
-                        // Only captions that the sketch shows whole.
-                        val shown =
-                            x >= 0 && y >= 0 && lines.all {
-                                val start = x + share * (wide - measure(fontSize)(it))
-                                start >= 0 && start + measure(fontSize)(it) <= width + 0.01f
-                            }
-                        if (!shown) continue
-                        val sketch =
-                            Im4SketchBuilder(width, height).apply {
-                                if (boxWidth == null) {
-                                    text(text, x, y, fontSize, BLACK)
-                                } else {
-                                    text(text, x, y, fontSize, BLACK, 0, boxWidth, align)
-                                }
-                            }.build()
-                        for (side in 12..256) {
-                            val grid = gridFor(side, width, height, 0.75)
-                            val label = sketch.toDocument(grid, null, false).figures.single() as RawFigure.Text
-                            val box = (label.width ?: (grid.width - label.origin.x)).toFloat()
-                            val drawn = wrapText(text, box, measure(label.fontSize.toFloat()))
-                            val at = {
-                                "$text $fontSize x $advance, $align $boxWidth at $x,$y on ${grid.width}: " +
-                                    "${label.origin} ${label.width} ${label.fontSize}"
-                            }
-                            // A box of a font of one cell may be wider than the grid.
-                            if (wide / fontSize <= grid.width) assertTrue(drawn.size <= lines.size, at())
-                            // Nor can a font be smaller than that.
-                            if (fontSize * side / width < 1) continue
-                            val bottom = label.origin.y + drawn.size * ceil(label.fontSize * 1.209f)
-                            // Lines are counted at no more than a size for a character, to know how high they reach.
-                            assertTrue(label.origin.y >= 0 && (advance > 1 || bottom <= grid.height), at())
-                            for (line in drawn) {
-                                val length = measure(label.fontSize.toFloat())(line)
-                                val start = label.origin.x + share * (box - length)
-                                assertTrue(start >= -0.01f && start + length <= grid.width + 0.01f, at())
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // The Toolchain gives a browser 30 seconds for every test together. test@jvm takes every size.
+        checkCaptions(12..256 step 13)
     }
 
     @Test

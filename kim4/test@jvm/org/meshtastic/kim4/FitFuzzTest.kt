@@ -53,6 +53,11 @@ class FitFuzzTest {
     }
 
     @Test
+    fun aCaptionKeepsItsLinesInsideTheImageOnEveryGrid() {
+        checkCaptions(12..256)
+    }
+
+    @Test
     fun theOtherRastersEncodeAsTheReferenceDoes() {
         checkRasterBodies { it % STRIDE != 0 }
     }
