@@ -20,6 +20,7 @@
 package org.meshtastic.kim4
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -32,6 +33,9 @@ private const val CURVE_STEPS = 64
 
 /** The fewest points of a thinned stroke that a wave may replace. */
 private const val WAVE_POINTS = 4
+
+/** Keeps a box that ends at the edge of the sketch from counting as past it on a rounding error. */
+private const val INSIDE_SLACK = 1e-2f
 
 /** The grid a sketch is mapped to, and how far in cells a thinned stroke may stray from the one drawn. */
 internal class Grid(val width: Int, val height: Int, val epsilon: Double)
@@ -240,16 +244,39 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         val glyphs = color(label.argb)
         val box = color(label.boxArgb)
         if (glyphs == null && box == null) return null
-        val width = label.boxWidth?.let { length(it).coerceAtMost(grid.width) }
-        return RawFigure.Text(
-            RawStyle(box, glyphs, 1),
-            point(label.origin),
-            width,
-            length(label.fontSize),
-            label.align,
-            label.text,
-            RawFont(),
-        )
+        val wide = label.boxWidth ?: max(sketch.width - label.origin.x, 0f)
+        // How far across its box the edge that the lines sit against is.
+        val share =
+            when (label.align) {
+                Im4Align.Left -> 0f
+                Im4Align.Center -> 0.5f
+                Im4Align.Right -> 1f
+            }
+        val anchor = (label.origin.x + share * wide) * scaleX
+        val inside = label.origin.x >= 0 && label.origin.x + wide <= sketch.width + INSIDE_SLACK
+        var size = length(label.fontSize)
+        while (true) {
+            // As many cells for each cell of font as in the sketch, or more, so that no line breaks sooner.
+            val width = ceil(wide * size / label.fontSize).toInt()
+            val left = if (share == 0f) label.origin.x * scaleX else anchor - share * width + 0.5f
+            val origin = cell(left, label.origin.y * scaleY)
+            val room = if (label.boxWidth == null) grid.width - origin.x else grid.width
+            // A smaller font where the box would be cut to the image, or reach past an edge that it was inside.
+            val cut = wide <= sketch.width && width > room
+            val past = inside && (origin.x < 0 || origin.x + width > grid.width)
+            if (size == 1 || !(cut || past)) {
+                return RawFigure.Text(
+                    RawStyle(box, glyphs, 1),
+                    origin,
+                    label.boxWidth?.let { width.coerceIn(1, grid.width) },
+                    size,
+                    label.align,
+                    label.text,
+                    RawFont(),
+                )
+            }
+            size--
+        }
     }
 
     /** A line, or a dot when both ends are one cell. */

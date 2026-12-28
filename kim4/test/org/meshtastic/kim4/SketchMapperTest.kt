@@ -122,6 +122,60 @@ class SketchMapperTest {
     }
 
     /** The colors a receiver strokes with. */
+    @Test
+    fun aCaptionThatFitsItsBoxStaysOnOneLineInsideTheImage() {
+        val text = "On my way"
+
+        // Any font measures text in proportion to its size.
+        fun measure(size: Float) = { line: String -> line.length * size * 0.55f }
+        for (fontSize in floatArrayOf(20f, 32f, 36f, 44f)) {
+            val box = measure(fontSize)(text) * 1.01f
+            // Where the box starts, ending at the right edge of the sketch in the last case of each.
+            for ((align, share) in listOf(Im4Align.Left to 0f, Im4Align.Center to 0.5f, Im4Align.Right to 1f)) {
+                for (x in floatArrayOf(10f, (320f - box) / 2, 320f - box)) {
+                    val sketch =
+                        Im4SketchBuilder(320f, 320f).apply {
+                            text(text, x, 280f, fontSize, BLACK, 0, box, align)
+                        }.build()
+                    for (side in 12..256) {
+                        val figure = sketch.toDocument(gridFor(side, 320f, 320f, 0.75), null, false).figures.single()
+                        val label = figure as RawFigure.Text
+                        val width = checkNotNull(label.width)
+                        val at = "font $fontSize, $align at $x, $side cells"
+
+                        assertEquals(1, wrapText(text, width.toFloat(), measure(label.fontSize.toFloat())).size, at)
+                        // A font of one cell cannot shrink.
+                        if (label.fontSize > 1) assertTrue(label.origin.x >= 0 && label.origin.x + width <= side, at)
+                        // The edge the lines sit against stays where it was put.
+                        val anchor = (x + share * box) * side / 320
+                        assertTrue(abs(label.origin.x + share * width - anchor) <= 1, "$at: ${label.origin.x}, $width")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aCaptionWithoutABoxStaysOnOneLine() {
+        val text = "On my way"
+        fun measure(size: Float) = { line: String -> line.length * size * 0.55f }
+        for (fontSize in floatArrayOf(20f, 32f, 36f, 44f)) {
+            // Just room for the text between its start and the right edge.
+            val x = 320f - measure(fontSize)(text) * 1.01f
+            val sketch = Im4SketchBuilder(320f, 320f).apply { text(text, x, 280f, fontSize, BLACK) }.build()
+            for (side in 12..256) {
+                val figure = sketch.toDocument(gridFor(side, 320f, 320f, 0.75), null, false).figures.single()
+                val label = figure as RawFigure.Text
+                val width = (side - label.origin.x).toFloat()
+
+                if (label.fontSize > 1) {
+                    val lines = wrapText(text, width, measure(label.fontSize.toFloat()))
+                    assertEquals(1, lines.size, "font $fontSize, $side cells")
+                }
+            }
+        }
+    }
+
     private fun strokes(document: RawDocument) =
         document.resolve(ByteArray(0)).figures.filterIsInstance<Im4Shape>().map { it.strokeArgb }
 
