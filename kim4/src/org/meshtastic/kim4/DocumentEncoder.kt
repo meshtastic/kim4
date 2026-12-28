@@ -71,6 +71,13 @@ private val DELTA_WIDTHS = 3..6
 /** The bytes of the document. [raster] encodes the body of each raster layer. */
 internal fun RawDocument.encode(raster: (RawFigure.Raster) -> RasterBody): ByteArray = Encoder(this, raster).encode()
 
+/** How many bits [figure] takes written in full, without its style. Text is not measured. */
+internal fun bitsOf(figure: RawFigure.Styled, width: Int, height: Int): Int {
+    val empty =
+        RawDocument(width, height, Profile.Rgb4096, emptyList(), null, figure.style, emptyList(), contentBits = 0)
+    return Encoder(empty) { error("A figure has no raster") }.fullBits(figure)
+}
+
 /** The text settings that stay until a text changes them. */
 private data class StickyText(val align: Im4Align, val fontSize: Int, val font: RawFont)
 
@@ -123,6 +130,9 @@ private class Encoder(private val document: RawDocument, private val raster: (Ra
         if (used != 0 && used <= 8 - OP_BITS) out.bits(OP_END, OP_BITS)
         return out.toByteArray()
     }
+
+    fun fullBits(figure: RawFigure.Styled): Int =
+        drawnCommand(figure, figure.style, StickyText(Im4Align.Left, 1, RawFont())).length
 
     /** Writes the command for [figure], at [index], and returns how many figures it covered. */
     private fun styled(out: BitWriter, pen: Pen, figure: RawFigure.Styled, index: Int): Int {

@@ -19,11 +19,19 @@
 
 package org.meshtastic.kim4
 
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val MAX_SIDE = 256
+
+/** How many straight pieces stand for a curve when its distance from a stroke is measured. */
+private const val CURVE_STEPS = 64
+
+/** The fewest points of a thinned stroke that a wave may replace. */
+private const val WAVE_POINTS = 4
 
 /** The grid a sketch is mapped to, and how far in cells a thinned stroke may stray from the one drawn. */
 internal class Grid(val width: Int, val height: Int, val epsilon: Double)
@@ -38,6 +46,9 @@ internal fun gridFor(longSide: Int, width: Float, height: Float, epsilon: Double
 /**
  * The sketch as a document on [grid]. [photo] is the sketch's photo at the grid's size, drawn under everything, and
  * [overBase] leaves the background unpainted. [RawDocument.contentBits] is 0, as nothing is encoded yet.
+ *
+ * The profile is `mono` when every color is black or white, `grayscale16` when every color is one of its grays, and
+ * rgb4096 otherwise.
  */
 internal fun Im4Sketch.toDocument(grid: Grid, photo: PhotoRaster?, overBase: Boolean): RawDocument =
     SketchMapper(this, grid).document(photo, overBase)
@@ -58,16 +69,44 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
             figures += RawFigure.Raster(0, 0, photo.width, photo.height, photo.entries, transparent = null)
         }
         sketch.elements.mapNotNullTo(figures, ::figure)
+        return inSmallestProfile(background, initialStyle, figures)
+    }
+
+    /** Figures are built with rgb4096 entries, and moved to a smaller profile when it has all their colors. */
+    private fun inSmallestProfile(background: Int?, initialStyle: RawStyle, figures: List<RawFigure>): RawDocument {
+        val pixels = figures.filterIsInstance<RawFigure.Raster>().flatMapTo(mutableSetOf()) { it.pixels.asList() }
+        val used = palette + pixels
+        val smaller =
+            listOf(Profile.Mono, Profile.Grayscale16).firstOrNull { candidate ->
+                used.all { entryIn(candidate, it) >= 0 }
+            }
+        val chosen = smaller ?: profile
+        fun entry(rgb: Int) = if (smaller == null) rgb else entryIn(smaller, rgb)
+        val moved =
+            figures.map { figure ->
+                if (figure is RawFigure.Raster) {
+                    val cells = IntArray(figure.pixels.size) { entry(figure.pixels[it]) }
+                    RawFigure.Raster(figure.x, figure.y, figure.width, figure.height, cells, figure.transparent)
+                } else {
+                    figure
+                }
+            }
         return RawDocument(
             grid.width,
             grid.height,
-            profile,
-            palette,
+            chosen,
+            palette.map(::entry),
             background,
             initialStyle,
-            figures,
+            moved,
             contentBits = 0,
         )
+    }
+
+    /** The entry of [target] that is exactly the color of the rgb4096 entry [rgb], or -1. */
+    private fun entryIn(target: Profile, rgb: Int): Int {
+        val color = profile.argb(rgb) and 0xffffff
+        return checkNotNull(target.colors) { "A fixed profile has a table" }.indexOf(color)
     }
 
     /** The figure for [element], or null when it paints nothing. */
@@ -83,15 +122,50 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         val line = color(stroke.strokeArgb)
         val fill = if (stroke.closed) color(stroke.fillArgb) else null
         val width = length(stroke.strokeWidth)
+        val drawn = stroke.points.map { SketchPoint(it.x * scaleX, it.y * scaleY) }
         val points = mutableListOf<RawPoint>()
-        for (at in stroke.points) {
-            val point = point(at)
+        for (at in thin(drawn, grid.epsilon)) {
+            val point = cell(at.x, at.y)
             if (points.lastOrNull() != point) points += point
         }
         if (stroke.closed && points.size > 1 && points.last() == points.first()) points.removeAt(points.lastIndex)
         if (points.size < 3) return segment(points.first(), points.last(), line ?: fill, width)
         if (line == null && fill == null) return null
-        return RawFigure.Path(RawStyle(fill, line, width), points, stroke.closed)
+        val path = RawFigure.Path(RawStyle(fill, line, width), points, stroke.closed)
+        if (stroke.closed || points.size < WAVE_POINTS) return path
+        val wave = wave(path, drawn) ?: return path
+        return if (bitsOf(path, grid.width, grid.height) < bitsOf(wave, grid.width, grid.height)) path else wave
+    }
+
+    /** The curve from the first point of [path] to its last that stays by every point [drawn], or null. */
+    private fun wave(path: RawFigure.Path, drawn: List<SketchPoint>): RawFigure.Wave? {
+        val start = path.points.first()
+        val end = path.points.last()
+        val from = start.middle()
+        val dx = (end.x - start.x).toFloat()
+        val dy = (end.y - start.y).toFloat()
+        val length = hypot(dx, dy)
+        if (length == 0f) return null
+
+        // Depth is to the right of the direction of travel, which on screen is (-dy, dx).
+        fun offChord(at: SketchPoint) = ((at.x - from.x) * -dy + (at.y - from.y) * dx) / length
+        val deepest = drawn.maxBy { abs(offChord(it)) }
+        val depth = offChord(deepest).roundToInt().coerceIn(-max(grid.width, grid.height), max(grid.width, grid.height))
+        if (depth == 0) return null
+        val control =
+            SketchPoint(from.x + dx / 2 - dy * 2 * depth / length, from.y + dy / 2 + dx * 2 * depth / length)
+        val to = end.middle()
+        val curve =
+            List(CURVE_STEPS + 1) {
+                val t = it.toFloat() / CURVE_STEPS
+                val a = (1 - t) * (1 - t)
+                val b = 2 * t * (1 - t)
+                val c = t * t
+                SketchPoint(a * from.x + b * control.x + c * to.x, a * from.y + b * control.y + c * to.y)
+            }
+        val reach = grid.epsilon + 0.5
+        val follows = drawn.all { at -> curve.zipWithNext().any { distance(at, it.first, it.second) <= reach } }
+        return if (follows) RawFigure.Wave(path.style, start, end, depth, closed = false) else null
     }
 
     private fun line(line: SketchElement.Line): RawFigure.Styled? {
@@ -197,4 +271,41 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         palette += entry
         return palette.lastIndex
     }
+}
+
+/** Ramer-Douglas-Peucker: the fewest of [points] whose lines pass within [tolerance] of all the others. */
+private fun thin(points: List<SketchPoint>, tolerance: Double): List<SketchPoint> {
+    if (points.size < 3) return points
+    val kept = BooleanArray(points.size)
+    kept[0] = true
+    kept[points.lastIndex] = true
+    // A stack of spans, so that a long stroke does not overflow the call stack.
+    val spans = mutableListOf(0 to points.lastIndex)
+    while (spans.isNotEmpty()) {
+        val (first, last) = spans.removeAt(spans.lastIndex)
+        var farthest = -1
+        var most = tolerance.toFloat()
+        for (i in first + 1 until last) {
+            val away = distance(points[i], points[first], points[last])
+            if (away > most) {
+                most = away
+                farthest = i
+            }
+        }
+        if (farthest >= 0) {
+            kept[farthest] = true
+            spans += first to farthest
+            spans += farthest to last
+        }
+    }
+    return points.filterIndexed { i, _ -> kept[i] }
+}
+
+/** From [at] to the nearest point of the segment from [a] to [b]. */
+private fun distance(at: SketchPoint, a: SketchPoint, b: SketchPoint): Float {
+    val dx = b.x - a.x
+    val dy = b.y - a.y
+    val squared = dx * dx + dy * dy
+    val along = if (squared == 0f) 0f else (((at.x - a.x) * dx + (at.y - a.y) * dy) / squared).coerceIn(0f, 1f)
+    return hypot(at.x - a.x - along * dx, at.y - a.y - along * dy)
 }
