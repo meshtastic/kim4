@@ -19,38 +19,63 @@ when (val result = Im4.decode(packet)) {
 }
 ```
 
-kim4 decodes. It doesn't encode, and it doesn't draw: `Im4Document` lists the
-figures for your canvas, and im4's
-[rendering rules](https://github.com/jp-bennett/im4#rendering) say how each one
-looks.
+kim4 turns a packet into something your canvas can draw directly. It doesn't encode,
+and it doesn't draw, so it needs no graphics library.
 
 The im4 format is still a draft, so a kim4 release follows the im4 commit named in
 [`scripts/README.md`](scripts/README.md).
 
-## Colors
+## Draw it
 
-A figure's `fill` and `stroke` index the document's palette, and raster pixels name
-a color of the profile directly:
+An `Im4Document` has a size in cells, a background color and a flat list of figures to
+draw in order. There are three kinds:
 
-```kotlin
-val stroke = style.stroke?.let { document.profile.argb(document.palette[it]) }
-val pixel = raster.pixels[i].takeIf { it != raster.transparent }?.let(document.profile::argb)
-```
+| Figure | Draw it by |
+| --- | --- |
+| `Im4Shape` | tracing its outline into a path, filling it, then stroking it |
+| `Im4Raster` | drawing its bitmap at its place, unsmoothed |
+| `Im4Text` | wrapping it with your font's measurements, then drawing each line |
 
-Colors are `0xAARRGGBB`.
-
-## On a map
-
-An im4 image carries no position. The message around it gives the north, west and
-east edges in 1e-7 degrees, and `Im4MapBounds` works out the south edge from the
-image's shape:
+Positions are in cells from the top left corner, so scale your canvas by its width over
+`document.width` and clip to the image. Colors are `0xAARRGGBB`, and 0 paints nothing.
 
 ```kotlin
-val bounds = Im4MapBounds.of(northE7, westE7, eastE7, document.width, document.height)
+is Im4Shape -> {
+    val path = Path()
+    figure.trace(object : Im4PathSink {
+        override fun moveTo(x: Float, y: Float) = path.moveTo(x, y)
+        override fun lineTo(x: Float, y: Float) = path.lineTo(x, y)
+        // quadTo, cubicTo and close likewise
+    })
+    canvas.fill(path, figure.fillArgb)
+    canvas.stroke(path, figure.strokeArgb, figure.strokeWidth) // square caps, mitered to 4
+}
 ```
 
-It's null when the edges name no area. `bounds.center(x, y, width, height)` gives
-the latitude and longitude of one cell.
+[`samples/im4-png`](samples/im4-png/src/org/meshtastic/kim4/sample/Main.kt) is a whole renderer in one file. It draws
+a packet to a PNG:
+
+```shell
+./kotlin run -m im4-png -- 83fd25413fd3464ec56baca5ae698b0b outline.png
+```
+
+`document.texts` holds the words the image shows, for a screen reader or a notification.
+
+## In a Meshtastic message
+
+These two follow protobufs that aren't final, so they need
+`@OptIn(ExperimentalIm4Api::class)`.
+
+`mapBoundsOrNull` places the image on a map, from the north, west and east edges a
+`MapArea` gives in 1e-7 degrees. The south edge follows from the image's shape. It's null
+when the edges name no area:
+
+```kotlin
+val bounds = document.mapBoundsOrNull(area.north_i, area.west_i, area.east_i)
+```
+
+`baseId` is the number a later message's `im4_base` uses to name this image as the one it
+is drawn over.
 
 ## Limits
 
@@ -74,32 +99,41 @@ They're proposed for the format in [im4#4](https://github.com/jp-bennett/im4/pul
 implementation("org.meshtastic:kim4:<version>")
 ```
 
+A snapshot of an unreleased commit has its version in the summary of its
+[Snapshot run](https://github.com/meshtastic/kim4/actions/workflows/snapshot.yml), and
+it needs the snapshot repository. Central deletes a snapshot after 90 days.
+
+```kotlin
+maven("https://central.sonatype.com/repository/maven-snapshots/")
+```
+
 Android consumes the `jvm` artifact, which is Java 17 bytecode. There's no Android
 target, so building the library needs no Android SDK.
 
 Swift takes a static `Kim4.xcframework` through Swift Package Manager (SwiftPM).
 Each GitHub release attaches `Kim4.xcframework.zip` and a `Package.swift` whose
 `binaryTarget` names it by URL and checksum. Copy that `binaryTarget` into your own
-package.
+package. A Snapshot run attaches the same framework, to use as a local
+`binaryTarget(name:path:)`.
 
 ```swift
 import Kim4
 
-switch Im4.shared.decode(data: packet) {
-case let decoded as Im4ResultDecoded:
-    for case let path as Im4FigurePath in decoded.document.figures {
-        draw(path.points, closed: path.closed)
+guard let document = Im4.shared.decode(data: packet).documentOrNull else { return }
+for figure in document.figures {
+    switch figure {
+    case let shape as Im4Shape: draw(shape)
+    case let raster as Im4Raster: draw(raster.argbData(), width: raster.width)
+    case let text as Im4Text: draw(text)
+    default: break
     }
-case let failure as Im4ResultInvalid:
-    log(failure.reason)
-default:
-    showUpdateHint()
 }
 ```
 
 It covers iOS 15, macOS 12, tvOS 15, watchOS 9, Mac Catalyst 15 and visionOS 1,
-device and simulator; macOS and the tvOS and watchOS simulators are Apple silicon only. Kotlin/Native has no Catalyst or visionOS target, so those
-slices are the iOS binaries relabeled, and CI runs the tests on them the same way.
+device and simulator. macOS and the tvOS and watchOS simulators are Apple silicon only.
+Kotlin/Native has no Catalyst or visionOS target, so those slices are the iOS binaries
+relabeled, and CI runs the tests on them the same way.
 
 ## Conformance
 
@@ -107,8 +141,8 @@ The tests hold 17,000 inputs, valid and damaged, and what im4's own Dart decoder
 makes of each: documents, raster layers and texts from the corpora im4 checks its
 C++ decoder with, on both sides of every limit. They're compiled into the common
 test sources, so CI runs them on `jvm`, `js`, `wasmJs`, `linuxX64`, `macosArm64`,
-`iosSimulatorArm64` and `mingwX64`, plus the relabeled Mac Catalyst and visionOS
-binaries. The other targets are compiled but not run. `scripts/` regenerates the
+`iosSimulatorArm64`, `mingwX64` and the tvOS and watchOS simulators, plus the relabeled
+Mac Catalyst and visionOS binaries. The other targets are compiled but not run. `scripts/` regenerates the
 inputs from a pinned im4 commit.
 
 ## Targets
@@ -116,8 +150,7 @@ inputs from a pinned im4 commit.
 `jvm` · `js` · `wasmJs` · `wasmWasi` · `iosArm64` · `iosSimulatorArm64` ·
 `iosX64` · `macosArm64` · `tvosArm64` · `tvosSimulatorArm64` · `watchosArm64` ·
 `watchosDeviceArm64` · `watchosSimulatorArm64` · `linuxX64` · `linuxArm64` ·
-`mingwX64` · `androidNativeArm32` · `androidNativeArm64` · `androidNativeX64` ·
-`androidNativeX86`
+`mingwX64`
 
 ## License
 

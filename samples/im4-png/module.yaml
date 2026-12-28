@@ -1,0 +1,25 @@
+# Draws a packet to a PNG with nothing but kim4's public API and Java 2D. A sample: it is not published.
+product: jvm/app
+
+dependencies:
+  - ../../kim4
+
+settings:
+  kotlin:
+    version: 2.5.0
+    allWarningsAsErrors: true
+  jvm:
+    jdk:
+      version: 21
+    release: 17
+    mainClass: org.meshtastic.kim4.sample.MainKt
+
+plugins:
+  detekt:
+    enabled: true
+    configFile: ../../kim4/detekt/detekt.yml
+    buildUponDefaultConfig: true
+  lint:
+    enabled: true
+    ktrs: true
+    licenseHeader: ../../config/license-header.txt

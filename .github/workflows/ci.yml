@@ -45,11 +45,10 @@ jobs:
 
       # lint also refuses test names Kotlin/Native rejects (commas, parentheses).
       - name: ktlint, license headers and detekt
-        run: ./kotlin check lint detekt -m kim4
+        run: ./kotlin check lint detekt
 
   # Cross-compiling a target is not testing it: every platform a test step names runs the im4 reference corpus on its
-  # own host. The Toolchain has no test runner for wasmWasi or androidNative, and its tvOS simulator run aborts, so
-  # those are compiled but not run.
+  # own host. The Toolchain has no test runner for wasmWasi, so it is compiled but not run.
   linux:
     name: "Tests (Linux: JVM, JS, Wasm, linuxX64)"
     runs-on: ubuntu-latest
@@ -62,6 +61,10 @@ jobs:
 
       - name: Build every module
         run: ./kotlin build
+
+      # Publishing compiles the shared Apple metadata, which no build or test does.
+      - name: Publish to a local repository
+        run: KOTLIN_CLI_JAVA_OPTIONS="-Dmaven.repo.local=$RUNNER_TEMP/m2" ./kotlin publish mavenLocal
 
       # Kover instruments JVM bytecode only: this is NOT multiplatform coverage, and the Codecov status is
       # informational. --jvm-args reaches only the JVM tests.

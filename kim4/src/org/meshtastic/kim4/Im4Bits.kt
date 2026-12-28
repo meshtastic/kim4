@@ -27,6 +27,9 @@ internal abstract class LsbBits(private val bytes: ByteArray, start: Int) {
     protected var index = start * 8
         private set
 
+    val position: Int
+        get() = index
+
     val remaining: Int
         get() = limit - index
 

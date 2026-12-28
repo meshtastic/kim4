@@ -19,17 +19,30 @@
 
 package org.meshtastic.kim4
 
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
+import platform.Foundation.create
 import platform.posix.memcpy
 
 /** [Im4.decode] for a Swift `Data`. */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
 public fun Im4.decode(data: NSData): Im4Result {
-    val bytes = ByteArray(data.length.toInt())
+    val length = data.length.convert<ULong>()
+    if (length > MAX_BYTES.toULong()) return Im4Result.Invalid("Document has too many bytes")
+    val bytes = ByteArray(length.toInt())
     if (bytes.isNotEmpty()) bytes.usePinned { memcpy(it.addressOf(0), data.bytes, data.length.convert()) }
     return decode(bytes)
 }
+
+/**
+ * The colors in one block, for a `CGImage` with 4 bytes a pixel and the bitmap info
+ * `CGImageAlphaInfo.premultipliedFirst | CGBitmapInfo.byteOrder32Little`. Copies on every call, so keep the image.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, UnsafeNumber::class)
+public fun Im4Raster.argbData(): NSData =
+    pixels.usePinned { NSData.create(bytes = it.addressOf(0), length = (pixels.size * Int.SIZE_BYTES).convert()) }

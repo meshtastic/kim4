@@ -20,132 +20,43 @@
 package org.meshtastic.kim4
 
 /**
- * A decoded im4 image.
+ * A decoded image, ready to draw.
  *
- * Coordinates are cells from the top left. A point may lie outside the image by up to an eighth of its size, at least 1
- * and at most 16 cells, so a renderer clips to the canvas.
+ * Positions and sizes are in cells, with (0, 0) at the top left corner of the image and y growing downward. To draw it
+ * [width] cells wide in a space of `w` pixels, scale by `w / width` and clip to the image.
+ *
+ * Colors are 0xAARRGGBB with opaque alpha, or 0 for "paint nothing".
+ *
+ * This and everything it holds is immutable, so it is safe to share between threads.
  */
 public class Im4Document internal constructor(
     /** Width in cells, 1 to 256. */
     public val width: Int,
     /** Height in cells, 1 to 256. */
     public val height: Int,
-    /** Where the document's colors come from. */
-    public val profile: Im4Profile,
-    /** The colors of the figures' styles, as entries for [Im4Profile.argb]. */
-    public val palette: List<Int>,
-    /** An index into [palette], or null when the image is transparent. */
-    public val background: Int?,
-    /** The style a figure has until the document changes it. */
-    public val initialStyle: Im4Style,
+    /** The color to fill the image with before drawing the figures, or 0 when the image is transparent. */
+    public val backgroundArgb: Int,
     /** What to draw, bottom to top. */
     public val figures: List<Im4Figure>,
-)
-
-/** The center of cell ([x], [y]). */
-public data class Im4Point(public val x: Int, public val y: Int) {
-    internal fun moved(dx: Int, dy: Int) = Im4Point(x + dx, y + dy)
-}
-
-/**
- * How to paint a figure. [fill] and [stroke] index [Im4Document.palette], and null paints none. The fill goes under the
- * stroke, which is [strokeWidth] cells wide.
- */
-public data class Im4Style(public val fill: Int?, public val stroke: Int?, public val strokeWidth: Int)
-
-/** One thing to draw. */
-public sealed interface Im4Figure {
-    /** A bitmap with its top left cell at ([x], [y]). */
-    public class Raster internal constructor(
-        public val x: Int,
-        public val y: Int,
-        public val width: Int,
-        public val height: Int,
-        /** Entries for [Im4Profile.argb], row by row. These are not indexes into [Im4Document.palette]. */
-        public val pixels: IntArray,
-        /** The entry in [pixels] that is not painted, or null when all are. */
-        public val transparent: Int?,
-    ) : Im4Figure
-
-    /** A figure painted with a [style]. */
-    public sealed interface Styled : Im4Figure {
-        public val style: Im4Style
-    }
-
-    /** A disc in the stroke color, as many cells across as the stroke is wide. */
-    public data class Dot(override val style: Im4Style, public val point: Im4Point) : Styled
-
-    /** A straight line. */
-    public data class Line(override val style: Im4Style, public val start: Im4Point, public val end: Im4Point) : Styled
+    /** The text the image shows, bottom to top, for accessibility and previews. */
+    public val texts: List<String>,
+    private val base: Int,
+) {
+    /**
+     * Names this document as the base another is drawn over: the value to compare with `PacketMedia.im4_base`. It is
+     * a hash of the packet, the same whether or not the packet has its optional END byte.
+     */
+    @ExperimentalIm4Api
+    public val baseId: Int
+        get() = base
 
     /**
-     * A parallelogram or an [ellipse].
-     *
-     * The parallelogram's corners are [first], [third], [second], and first + second - third. The ellipse has its axis
-     * from [first] to [second], and its other semi-axis is the distance of [third] from that axis.
+     * Where the image lies on a map, given the three edges a `MapArea` message holds, in 1e-7 degrees. Null when the
+     * edges name no area or the image runs off the Web Mercator projection.
      */
-    public data class Area(
-        override val style: Im4Style,
-        public val ellipse: Boolean,
-        public val first: Im4Point,
-        public val second: Im4Point,
-        public val third: Im4Point,
-    ) : Styled
+    @ExperimentalIm4Api
+    public fun mapBoundsOrNull(northE7: Int, westE7: Int, eastE7: Int): Im4MapBounds? =
+        mapBounds(northE7, westE7, eastE7, width, height)
 
-    /** Straight lines through [points], back to the first when [closed]. */
-    public data class Path(
-        override val style: Im4Style,
-        public val points: List<Im4Point>,
-        public val closed: Boolean,
-    ) : Styled
-
-    /**
-     * A quadratic curve from [start] to [end] whose midpoint lies [depth] cells from the chord, to the right of the
-     * direction of travel on screen. [closed] adds the chord.
-     */
-    public data class Wave(
-        override val style: Im4Style,
-        public val start: Im4Point,
-        public val end: Im4Point,
-        public val depth: Int,
-        public val closed: Boolean,
-    ) : Styled
-
-    /**
-     * Text in a box from [origin] that is [width] cells wide, or runs to the right edge when null. The stroke color
-     * paints the glyphs and the fill color the area behind the lines.
-     */
-    public data class Text(
-        override val style: Im4Style,
-        public val origin: Im4Point,
-        public val width: Int?,
-        public val fontSize: Int,
-        public val align: Im4Align,
-        public val text: String,
-        public val font: Im4Font,
-    ) : Styled
-
-    /** Figures that were sent as one. Each carries the style to paint it with. */
-    public data class Group(override val style: Im4Style, public val figures: List<Styled>) : Styled
+    override fun toString(): String = "Im4Document(${width}x$height, ${figures.size} figures)"
 }
-
-/** Which edge of its box text sits against. */
-public enum class Im4Align {
-    Left,
-    Center,
-    Right,
-}
-
-/** The kind of typeface to draw text in. The renderer picks the typeface. */
-public enum class Im4FontFamily {
-    Sans,
-    Serif,
-    Monospace,
-}
-
-/** The typeface of a [Im4Figure.Text]. */
-public data class Im4Font(
-    public val family: Im4FontFamily = Im4FontFamily.Sans,
-    public val bold: Boolean = false,
-    public val italic: Boolean = false,
-)

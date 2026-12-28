@@ -35,7 +35,7 @@ class ReferenceCorpusTest {
     fun rastersDecodeAsTheReferenceDoes() = check(RASTER, RASTER_CASES) { profile, input ->
         // A document cannot hold a shorter one.
         if (input.size < 3) invalid("Raster is too short")
-        val image = RasterDecoder(RasterBits(input), Im4Profile.entries[profile]).decode(input[0].toInt() shr 4 and 15)
+        val image = RasterDecoder(RasterBits(input), Profile.entries[profile]).decode(input[0].toInt() shr 4 and 15)
         Digest().apply { addRaster(image.width, image.height, image.transparent, image.pixels) }.value
     }
 
@@ -117,9 +117,9 @@ private class Digest {
 
     private fun add(flag: Boolean) = add(if (flag) 1 else 0)
 
-    private fun add(point: Im4Point) = add(point.x, point.y)
+    private fun add(point: RawPoint) = add(point.x, point.y)
 
-    private fun add(style: Im4Style) = add(style.fill, style.stroke, style.strokeWidth)
+    private fun add(style: RawStyle) = add(style.fill, style.stroke, style.strokeWidth)
 
     fun add(text: String) {
         add(text.length)
@@ -131,7 +131,7 @@ private class Digest {
         for (pixel in pixels) add(pixel)
     }
 
-    fun add(document: Im4Document) {
+    fun add(document: RawDocument) {
         add(document.width, document.height, document.profile.ordinal, document.palette.size)
         for (entry in document.palette) add(entry)
         add(document.background)
@@ -140,39 +140,39 @@ private class Digest {
         for (figure in document.figures) add(figure)
     }
 
-    private fun add(figure: Im4Figure) {
+    private fun add(figure: RawFigure) {
         when (figure) {
-            is Im4Figure.Raster -> {
+            is RawFigure.Raster -> {
                 add(1, figure.x, figure.y)
                 addRaster(figure.width, figure.height, figure.transparent, figure.pixels)
             }
 
-            is Im4Figure.Dot -> {
+            is RawFigure.Dot -> {
                 add(2)
                 add(figure.point)
             }
 
-            is Im4Figure.Line -> {
+            is RawFigure.Line -> {
                 add(3)
                 add(figure.start)
                 add(figure.end)
             }
 
-            is Im4Figure.Area -> {
+            is RawFigure.Area -> {
                 add(if (figure.ellipse) 5 else 4)
                 add(figure.first)
                 add(figure.second)
                 add(figure.third)
             }
 
-            is Im4Figure.Path -> {
+            is RawFigure.Path -> {
                 add(6)
                 add(figure.closed)
                 add(figure.points.size)
                 for (point in figure.points) add(point)
             }
 
-            is Im4Figure.Wave -> {
+            is RawFigure.Wave -> {
                 add(7)
                 add(figure.start)
                 add(figure.end)
@@ -180,7 +180,7 @@ private class Digest {
                 add(figure.closed)
             }
 
-            is Im4Figure.Text -> {
+            is RawFigure.Text -> {
                 add(8)
                 add(figure.origin)
                 add(figure.width, figure.fontSize, figure.align.ordinal, figure.font.family.ordinal)
@@ -189,11 +189,11 @@ private class Digest {
                 add(figure.text)
             }
 
-            is Im4Figure.Group -> {
+            is RawFigure.Group -> {
                 add(9, figure.figures.size)
                 for (nested in figure.figures) add(nested)
             }
         }
-        if (figure is Im4Figure.Styled) add(figure.style)
+        if (figure is RawFigure.Styled) add(figure.style)
     }
 }

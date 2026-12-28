@@ -30,44 +30,47 @@ import kotlin.math.tan
 
 private const val E7 = 1e-7
 
-/** A place on the map, in degrees. */
-public data class Im4Position(public val latitude: Double, public val longitude: Double)
-
 /**
  * Where an image lies on the map, in degrees. When [east] is less than [west] it crosses the 180th meridian.
  *
- * im4 itself carries no position. The message around it gives three edges, and [of] works out the fourth.
+ * im4 itself carries no position: [Im4Document.mapBoundsOrNull] works it out from the message around it.
  */
-public data class Im4MapBounds(
+@ExperimentalIm4Api
+public class Im4MapBounds internal constructor(
     public val north: Double,
     public val west: Double,
     public val south: Double,
     public val east: Double,
+    private val width: Int,
+    private val height: Int,
 ) {
-    /** The center of cell ([x], [y]) of an image that is [width] by [height] cells. */
-    public fun center(x: Int, y: Int, width: Int, height: Int): Im4Position {
+    /** The latitude at [y] cells below the top of the image. */
+    public fun latitudeAt(y: Float): Double {
         val top = mercatorY(north)
-        val latitude = latitude(top + (mercatorY(south) - top) * (y + 0.5) / height)
-        val longitude = west + longitudeSpan(west, east) * (x + 0.5) / width
-        return Im4Position(latitude, if (longitude > 180) longitude - 360 else longitude)
+        return latitude(top + (mercatorY(south) - top) * y / height)
     }
 
-    public companion object {
-        /**
-         * The bounds a sender gives as three edges in 1e-7 degrees. The fourth follows from the image's shape, whose
-         * cells are square in Web Mercator. Null when the edges name no area or the image runs off the projection.
-         */
-        public fun of(northE7: Int, westE7: Int, eastE7: Int, width: Int, height: Int): Im4MapBounds? {
-            val north = northE7 * E7
-            val west = westE7 * E7
-            val east = eastE7 * E7
-            val onGlobe = north in -90.0..90.0 && west in -180.0..180.0 && east in -180.0..180.0
-            if (!onGlobe || westE7 == eastE7 || width < 1 || height < 1) return null
-            val top = mercatorY(north)
-            val bottom = top + longitudeSpan(west, east) / 360 * height / width
-            return if (top > 0 && bottom < 1) Im4MapBounds(north, west, latitude(bottom), east) else null
-        }
+    /** The longitude at [x] cells from the left of the image, from -180 to 180. */
+    public fun longitudeAt(x: Float): Double {
+        val longitude = west + longitudeSpan(west, east) * x / width
+        return if (longitude > 180) longitude - 360 else longitude
     }
+
+    override fun toString(): String = "Im4MapBounds(north=$north, west=$west, south=$south, east=$east)"
+}
+
+/** The bottom edge follows from the image's shape, whose cells are square in Web Mercator. */
+@OptIn(ExperimentalIm4Api::class)
+internal fun mapBounds(northE7: Int, westE7: Int, eastE7: Int, width: Int, height: Int): Im4MapBounds? {
+    val north = northE7 * E7
+    val west = westE7 * E7
+    val east = eastE7 * E7
+    val onGlobe = north in -90.0..90.0 && west in -180.0..180.0 && east in -180.0..180.0
+    if (!onGlobe || westE7 == eastE7) return null
+    val top = mercatorY(north)
+    val bottom = top + longitudeSpan(west, east) / 360 * height / width
+    if (top <= 0 || bottom >= 1) return null
+    return Im4MapBounds(north, west, latitude(bottom), east, width, height)
 }
 
 private fun longitudeSpan(west: Double, east: Double) = if (east > west) east - west else east - west + 360

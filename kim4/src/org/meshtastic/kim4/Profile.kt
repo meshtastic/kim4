@@ -22,11 +22,7 @@
 package org.meshtastic.kim4
 
 /** The set of colors a document draws from, in wire order. */
-public enum class Im4Profile(
-    internal val colors: IntArray?,
-    internal val indices: IntArray?,
-    internal val blackEntry: Int,
-) {
+internal enum class Profile(val colors: IntArray?, val indices: IntArray?, val blackEntry: Int) {
     Mono(MONO_COLORS, null, 1),
     Master4(MASTER4_COLORS, null, 3),
     Master8(MASTER8_COLORS, null, 2),
@@ -47,27 +43,27 @@ public enum class Im4Profile(
     ;
 
     /** Number of color references the profile has. */
-    internal val size: Int = colors?.size ?: indices?.size ?: 4096
+    val size: Int = colors?.size ?: indices?.size ?: 4096
 
-    internal val whiteEntry: Int = if (colors == null && indices == null) 0xfff else 0
+    val whiteEntry: Int = if (colors == null && indices == null) 0xfff else 0
 
-    internal val isDynamic: Boolean = indices != null
+    val isDynamic: Boolean = indices != null
 
-    internal val isGrayscale: Boolean
+    val isGrayscale: Boolean
         get() = this == Grayscale8 || this == Grayscale16 || this == Grayscale32
 
     /** Bits in a color reference. */
-    internal val colorBits: Int = maxOf(1, bitLength(size - 1))
+    val colorBits: Int = maxOf(1, bitLength(size - 1))
 
     /** The palette entry [ref] names, or null when it is outside the profile. */
-    internal fun entryOfRef(ref: Int): Int? = if (ref !in 0 until size) null else indices?.get(ref) ?: ref
+    fun entryOfRef(ref: Int): Int? = if (ref !in 0 until size) null else indices?.get(ref) ?: ref
 
     /**
-     * The opaque 0xAARRGGBB color of [entry], a value from [Im4Document.palette] or [Im4Figure.Raster.pixels].
+     * The opaque 0xAARRGGBB color of [entry], a value from [RawDocument.palette] or [RawFigure.Raster.pixels].
      *
      * @throws IllegalArgumentException when the profile has no such entry.
      */
-    public fun argb(entry: Int): Int {
+    fun argb(entry: Int): Int {
         val entries = colors?.size ?: if (indices != null) GLOBAL_512.size else size
         require(entry in 0 until entries) { "$name has no palette entry $entry" }
         val rgb =
