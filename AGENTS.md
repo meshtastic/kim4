@@ -92,7 +92,9 @@ a single module, with no BOM.
   plus the relabeled Catalyst and visionOS binaries and, through
   `scripts/apple-retag.sh`, the tvOS and watchOS simulators. The Toolchain has no
   test runner for wasmWasi; the device, `iosX64` and `linuxArm64`
-  targets have no runner in CI.
+  targets have no runner in CI. To fit the test runners' time limits, `wasmJs`,
+  `js` and the native targets check one raster and document encoder fixture in
+  seven; `jvm` checks them all.
 - **`explicitApi: strict` and an ABI check with the klib dump.** After any
   public-API change, run `./kotlin build` and then
   `./kotlin do updateAbi -m kim4` on macOS, and commit both `api/kim4.api`

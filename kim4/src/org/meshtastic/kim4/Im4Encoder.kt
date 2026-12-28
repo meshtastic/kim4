@@ -34,7 +34,7 @@ public enum class Im4Look {
     /** A logo, icon, screenshot or pixel art: the image's own few colors, hard edges. */
     Graphic,
 
-    /** Dark lines on a light ground, or the reverse, in 2 colors. */
+    /** A drawing, document or code of one color on another, kept in the photo's own 2 colors. */
     @OptIn(ExperimentalObjCName::class)
     @ObjCName("lineArt")
     LineArt,
@@ -227,7 +227,7 @@ public class Im4Encoding internal constructor(
     private val bytes: ByteArray,
     /** What a receiver draws: these bytes decoded. Its width and height are the size in cells. */
     public val document: Im4Document,
-    /** How many colors the photo has, 2 to 16, or 0 without a photo. */
+    /** How many photo colors the encoding uses, which can be fewer than were asked for. 0 without a photo. */
     public val photoColors: Int,
     /** Whether strokes were simplified, or the grid made coarser, beyond the first attempt. */
     public val simplified: Boolean,
