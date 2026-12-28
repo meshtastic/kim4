@@ -1,6 +1,9 @@
+public abstract interface annotation class org/meshtastic/kim4/ExperimentalIm4Api : java/lang/annotation/Annotation {
+}
+
 public final class org/meshtastic/kim4/Im4 {
 	public static final field INSTANCE Lorg/meshtastic/kim4/Im4;
-	public final fun decode ([B)Lorg/meshtastic/kim4/Im4Result;
+	public static final fun decode ([B)Lorg/meshtastic/kim4/Im4Result;
 }
 
 public final class org/meshtastic/kim4/Im4Align : java/lang/Enum {
@@ -13,163 +16,17 @@ public final class org/meshtastic/kim4/Im4Align : java/lang/Enum {
 }
 
 public final class org/meshtastic/kim4/Im4Document {
-	public final fun getBackground ()Ljava/lang/Integer;
+	public final fun getBackgroundArgb ()I
+	public final fun getBaseId ()I
 	public final fun getFigures ()Ljava/util/List;
 	public final fun getHeight ()I
-	public final fun getInitialStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun getPalette ()Ljava/util/List;
-	public final fun getProfile ()Lorg/meshtastic/kim4/Im4Profile;
+	public final fun getTexts ()Ljava/util/List;
 	public final fun getWidth ()I
+	public final fun mapBoundsOrNull (III)Lorg/meshtastic/kim4/Im4MapBounds;
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class org/meshtastic/kim4/Im4Figure {
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Area : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;ZLorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Z
-	public final fun component3 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component4 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component5 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;ZLorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;)Lorg/meshtastic/kim4/Im4Figure$Area;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Area;Lorg/meshtastic/kim4/Im4Style;ZLorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;ILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Area;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getEllipse ()Z
-	public final fun getFirst ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun getSecond ()Lorg/meshtastic/kim4/Im4Point;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun getThird ()Lorg/meshtastic/kim4/Im4Point;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Dot : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;)Lorg/meshtastic/kim4/Im4Figure$Dot;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Dot;Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;ILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Dot;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getPoint ()Lorg/meshtastic/kim4/Im4Point;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Group : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;)Lorg/meshtastic/kim4/Im4Figure$Group;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Group;Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;ILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Group;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFigures ()Ljava/util/List;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Line : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component3 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;)Lorg/meshtastic/kim4/Im4Figure$Line;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Line;Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;ILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Line;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getEnd ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun getStart ()Lorg/meshtastic/kim4/Im4Point;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Path : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;Z)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Ljava/util/List;
-	public final fun component3 ()Z
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;Z)Lorg/meshtastic/kim4/Im4Figure$Path;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Path;Lorg/meshtastic/kim4/Im4Style;Ljava/util/List;ZILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Path;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getClosed ()Z
-	public final fun getPoints ()Ljava/util/List;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Raster : org/meshtastic/kim4/Im4Figure {
-	public final fun getHeight ()I
-	public final fun getPixels ()[I
-	public final fun getTransparent ()Ljava/lang/Integer;
-	public final fun getWidth ()I
-	public final fun getX ()I
-	public final fun getY ()I
-}
-
-public abstract interface class org/meshtastic/kim4/Im4Figure$Styled : org/meshtastic/kim4/Im4Figure {
-	public abstract fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Text : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Ljava/lang/Integer;ILorg/meshtastic/kim4/Im4Align;Ljava/lang/String;Lorg/meshtastic/kim4/Im4Font;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component3 ()Ljava/lang/Integer;
-	public final fun component4 ()I
-	public final fun component5 ()Lorg/meshtastic/kim4/Im4Align;
-	public final fun component6 ()Ljava/lang/String;
-	public final fun component7 ()Lorg/meshtastic/kim4/Im4Font;
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Ljava/lang/Integer;ILorg/meshtastic/kim4/Im4Align;Ljava/lang/String;Lorg/meshtastic/kim4/Im4Font;)Lorg/meshtastic/kim4/Im4Figure$Text;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Text;Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Ljava/lang/Integer;ILorg/meshtastic/kim4/Im4Align;Ljava/lang/String;Lorg/meshtastic/kim4/Im4Font;ILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Text;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAlign ()Lorg/meshtastic/kim4/Im4Align;
-	public final fun getFont ()Lorg/meshtastic/kim4/Im4Font;
-	public final fun getFontSize ()I
-	public final fun getOrigin ()Lorg/meshtastic/kim4/Im4Point;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun getText ()Ljava/lang/String;
-	public final fun getWidth ()Ljava/lang/Integer;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Figure$Wave : org/meshtastic/kim4/Im4Figure$Styled {
-	public fun <init> (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;IZ)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4Style;
-	public final fun component2 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component3 ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun component4 ()I
-	public final fun component5 ()Z
-	public final fun copy (Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;IZ)Lorg/meshtastic/kim4/Im4Figure$Wave;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Figure$Wave;Lorg/meshtastic/kim4/Im4Style;Lorg/meshtastic/kim4/Im4Point;Lorg/meshtastic/kim4/Im4Point;IZILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Figure$Wave;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getClosed ()Z
-	public final fun getDepth ()I
-	public final fun getEnd ()Lorg/meshtastic/kim4/Im4Point;
-	public final fun getStart ()Lorg/meshtastic/kim4/Im4Point;
-	public fun getStyle ()Lorg/meshtastic/kim4/Im4Style;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Font {
-	public fun <init> ()V
-	public fun <init> (Lorg/meshtastic/kim4/Im4FontFamily;ZZ)V
-	public synthetic fun <init> (Lorg/meshtastic/kim4/Im4FontFamily;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Lorg/meshtastic/kim4/Im4FontFamily;
-	public final fun component2 ()Z
-	public final fun component3 ()Z
-	public final fun copy (Lorg/meshtastic/kim4/Im4FontFamily;ZZ)Lorg/meshtastic/kim4/Im4Font;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Font;Lorg/meshtastic/kim4/Im4FontFamily;ZZILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Font;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBold ()Z
-	public final fun getFamily ()Lorg/meshtastic/kim4/Im4FontFamily;
-	public final fun getItalic ()Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class org/meshtastic/kim4/Im4FontFamily : java/lang/Enum {
@@ -182,105 +39,84 @@ public final class org/meshtastic/kim4/Im4FontFamily : java/lang/Enum {
 }
 
 public final class org/meshtastic/kim4/Im4MapBounds {
-	public static final field Companion Lorg/meshtastic/kim4/Im4MapBounds$Companion;
-	public fun <init> (DDDD)V
-	public final fun center (IIII)Lorg/meshtastic/kim4/Im4Position;
-	public final fun component1 ()D
-	public final fun component2 ()D
-	public final fun component3 ()D
-	public final fun component4 ()D
-	public final fun copy (DDDD)Lorg/meshtastic/kim4/Im4MapBounds;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4MapBounds;DDDDILjava/lang/Object;)Lorg/meshtastic/kim4/Im4MapBounds;
-	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEast ()D
 	public final fun getNorth ()D
 	public final fun getSouth ()D
 	public final fun getWest ()D
-	public fun hashCode ()I
+	public final fun latitudeAt (F)D
+	public final fun longitudeAt (F)D
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class org/meshtastic/kim4/Im4MapBounds$Companion {
-	public final fun of (IIIII)Lorg/meshtastic/kim4/Im4MapBounds;
+public abstract interface class org/meshtastic/kim4/Im4PathSink {
+	public abstract fun close ()V
+	public abstract fun cubicTo (FFFFFF)V
+	public abstract fun lineTo (FF)V
+	public abstract fun moveTo (FF)V
+	public abstract fun quadTo (FFFF)V
 }
 
-public final class org/meshtastic/kim4/Im4Point {
-	public fun <init> (II)V
-	public final fun component1 ()I
-	public final fun component2 ()I
-	public final fun copy (II)Lorg/meshtastic/kim4/Im4Point;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Point;IIILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Point;
-	public fun equals (Ljava/lang/Object;)Z
+public final class org/meshtastic/kim4/Im4Raster : org/meshtastic/kim4/Im4Figure {
+	public final fun argb (II)I
+	public final fun getHeight ()I
+	public final fun getWidth ()I
 	public final fun getX ()I
 	public final fun getY ()I
-	public fun hashCode ()I
+	public final fun toArgbArray ()[I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Position {
-	public fun <init> (DD)V
-	public final fun component1 ()D
-	public final fun component2 ()D
-	public final fun copy (DD)Lorg/meshtastic/kim4/Im4Position;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Position;DDILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Position;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getLatitude ()D
-	public final fun getLongitude ()D
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class org/meshtastic/kim4/Im4Profile : java/lang/Enum {
-	public static final field DynamicGlobal128 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal16 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal256 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal32 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal512 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal64 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field DynamicGlobal8 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Grayscale16 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Grayscale32 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Grayscale8 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Master16 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Master32 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Master4 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Master64 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Master8 Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Mono Lorg/meshtastic/kim4/Im4Profile;
-	public static final field Rgb4096 Lorg/meshtastic/kim4/Im4Profile;
-	public final fun argb (I)I
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/kim4/Im4Profile;
-	public static fun values ()[Lorg/meshtastic/kim4/Im4Profile;
 }
 
 public abstract interface class org/meshtastic/kim4/Im4Result {
+	public fun getDocumentOrNull ()Lorg/meshtastic/kim4/Im4Document;
 }
 
 public final class org/meshtastic/kim4/Im4Result$Decoded : org/meshtastic/kim4/Im4Result {
 	public final fun getDocument ()Lorg/meshtastic/kim4/Im4Document;
+	public fun getDocumentOrNull ()Lorg/meshtastic/kim4/Im4Document;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/kim4/Im4Result$DefaultImpls {
+	public static fun getDocumentOrNull (Lorg/meshtastic/kim4/Im4Result;)Lorg/meshtastic/kim4/Im4Document;
 }
 
 public final class org/meshtastic/kim4/Im4Result$Invalid : org/meshtastic/kim4/Im4Result {
+	public fun <init> (Ljava/lang/String;)V
+	public fun getDocumentOrNull ()Lorg/meshtastic/kim4/Im4Document;
 	public final fun getReason ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class org/meshtastic/kim4/Im4Result$Unsupported : org/meshtastic/kim4/Im4Result {
+	public fun <init> (Ljava/lang/String;)V
+	public fun getDocumentOrNull ()Lorg/meshtastic/kim4/Im4Document;
 	public final fun getReason ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
 }
 
-public final class org/meshtastic/kim4/Im4Style {
-	public fun <init> (Ljava/lang/Integer;Ljava/lang/Integer;I)V
-	public final fun component1 ()Ljava/lang/Integer;
-	public final fun component2 ()Ljava/lang/Integer;
-	public final fun component3 ()I
-	public final fun copy (Ljava/lang/Integer;Ljava/lang/Integer;I)Lorg/meshtastic/kim4/Im4Style;
-	public static synthetic fun copy$default (Lorg/meshtastic/kim4/Im4Style;Ljava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Object;)Lorg/meshtastic/kim4/Im4Style;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFill ()Ljava/lang/Integer;
-	public final fun getStroke ()Ljava/lang/Integer;
-	public final fun getStrokeWidth ()I
-	public fun hashCode ()I
+public final class org/meshtastic/kim4/Im4Shape : org/meshtastic/kim4/Im4Figure {
+	public final fun getFillArgb ()I
+	public final fun getStrokeArgb ()I
+	public final fun getStrokeWidth ()F
 	public fun toString ()Ljava/lang/String;
+	public final fun trace (Lorg/meshtastic/kim4/Im4PathSink;)V
+}
+
+public final class org/meshtastic/kim4/Im4Text : org/meshtastic/kim4/Im4Figure {
+	public final fun getAlign ()Lorg/meshtastic/kim4/Im4Align;
+	public final fun getBaseline ()F
+	public final fun getBold ()Z
+	public final fun getBoxArgb ()I
+	public final fun getBoxWidth ()F
+	public final fun getFontFamily ()Lorg/meshtastic/kim4/Im4FontFamily;
+	public final fun getFontSize ()F
+	public final fun getGlyphArgb ()I
+	public final fun getItalic ()Z
+	public final fun getLineHeight ()F
+	public final fun getText ()Ljava/lang/String;
+	public final fun getX ()F
+	public final fun getY ()F
+	public fun toString ()Ljava/lang/String;
+	public final fun wrap (Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 }
 
