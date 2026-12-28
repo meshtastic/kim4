@@ -121,6 +121,10 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         return close >= BITONAL_COVER * labels.size
     }
 
+    /** Whether [raster] gives every cell the profile's color nearest to it, which no other colors improve on. */
+    fun isExact(raster: PhotoRaster): Boolean =
+        entries(image(raster.width, raster.height)).contentEquals(raster.entries)
+
     /**
      * The labels of line art with a little dark ink, or null for anything else. The nearest color would ask a cell to
      * be nearly all ink, which loses a line thinner than a cell. [palette] has the ink first.

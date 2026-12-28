@@ -23,7 +23,7 @@ import kotlin.concurrent.Volatile
 import kotlin.math.abs
 
 private const val MIN_SIDE = 12
-private const val MAX_PHOTO_CELLS = 80
+private const val MAX_PHOTO_CELLS = 96
 private const val DETECT_SIDE = 64
 private const val REFERENCE_SIDE = 256
 private const val PHOTO_EPSILON = 0.75
@@ -222,6 +222,9 @@ internal class Fitter(
         /** The size each searched candidate reached, [MIN_SIDE] for one that fits at none. */
         private val sizes = mutableListOf<Pair<Candidate, Int>>()
 
+        /** Whether a candidate shows the photo as it is at the largest size, which leaves nothing to search for. */
+        private var isExact = false
+
         private fun grid(size: Int) = gridFor(size, sketch.width, sketch.height, PHOTO_EPSILON)
 
         private fun raster(candidate: Candidate, size: Int): PhotoRaster {
@@ -253,6 +256,7 @@ internal class Fitter(
             for ((index, candidate) in all.withIndex()) {
                 search(candidate)
                 if (index >= first.lastIndex && found.isNotEmpty()) publishBest()
+                if (index >= first.lastIndex && isExact) break
                 if (index < all.lastIndex) yield(Unit)
             }
             if (found.isEmpty()) tooBig()
@@ -276,7 +280,10 @@ internal class Fitter(
                 if (search.isDone) break
                 yield(Unit)
             }
-            best?.let { found += it }
+            best?.let {
+                found += it
+                if (it.size == MAX_PHOTO_CELLS && source.isExact(raster(candidate, it.size))) isExact = true
+            }
             sizes += candidate to (best?.size ?: MIN_SIDE)
         }
 
