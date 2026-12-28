@@ -132,7 +132,7 @@ private fun Graphics2D.draw(text: Im4Text) {
     fill(Rectangle2D.Float(text.x, text.y, text.boxWidth, lines.size * text.lineHeight))
     color = Color(text.glyphArgb, true)
     lines.forEachIndexed { index, line ->
-        val free = text.boxWidth - width(line.trimEnd())
+        val free = text.boxWidth - width(line)
         val indent =
             when (text.align) {
                 Im4Align.Left -> 0f

@@ -158,13 +158,33 @@ class DocumentResolverTest {
         fun wrap(string: String) =
             assertIs<Im4Text>(resolve(text(string, width = 5)).figures.single()).wrap { it.length.toFloat() }
 
-        assertEquals(listOf("ab ", "cdef"), wrap("ab cdef"))
-        assertEquals(listOf("ab cd   ", "e"), wrap("ab cd   e"))
-        assertEquals(listOf("a ", "bcdef", "gh"), wrap("a bcdefgh"))
+        assertEquals(listOf("ab", "cdef"), wrap("ab cdef"))
+        assertEquals(listOf("ab cd", "e"), wrap("ab cd   e"))
+        assertEquals(listOf("a", "bcdef", "gh"), wrap("a bcdefgh"))
         assertEquals(listOf("a", "", "b"), wrap("a\r\n\nb"))
 
         val tooWide = assertIs<Im4Text>(resolve(text("ab", width = 5)).figures.single()).wrap { it.length * 9f }
         assertEquals(listOf("a", "b"), tooWide)
+    }
+
+    /** Zero-width characters never fill a line, so measuring the line again for each word would take seconds. */
+    @Test
+    fun wrappingMeasuresEachCharacterAFewTimesAtMost() {
+        val hostile = "\u0301\u200b".repeat(3000)
+        var measured = 0
+        assertIs<Im4Text>(resolve(text(hostile, width = 5)).figures.single()).wrap {
+            measured += it.length
+            0f
+        }
+
+        assertTrue(measured <= hostile.length * 2, "Measured $measured characters")
+    }
+
+    @Test
+    fun closedPathDropsACornerThatRepeatsItsFirst() {
+        val corners = listOf(RawPoint(0, 0), RawPoint(4, 0), RawPoint(4, 4), RawPoint(0, 0))
+
+        assertEquals("M0.5,0.5 L4.5,0.5 L4.5,4.5 Z", shape(RawFigure.Path(style(), corners, closed = true)).commands())
     }
 
     private fun style(width: Int = 1) = RawStyle(fill = null, stroke = B, strokeWidth = width)

@@ -107,7 +107,7 @@ public class Im4Text internal constructor(
 
     /**
      * Breaks the text into lines that fit [boxWidth]: at line feeds, at spaces, and inside a word that is wider than the
-     * box. A line keeps its trailing spaces, which neither count toward the box nor move an aligned line.
+     * box. A line has no trailing spaces, so its own measured width is the one to align it by.
      */
     public fun wrap(measurer: Im4TextMeasurer): List<String> = wrapText(text, boxWidth, measurer)
 

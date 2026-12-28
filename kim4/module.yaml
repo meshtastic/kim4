@@ -82,7 +82,8 @@ settings:
 # The Apple klibs keep the KDoc, so scripts/apple-retag.sh exports it into the XCFramework headers.
 settings@apple:
   kotlin:
-    # Publishing compiles this source set with a flag Kotlin 2.4.20 removed (-no-endorsed-libs), which warns.
+    # Publishing compiles this source set with a flag Kotlin 2.4.20 removed (-no-endorsed-libs), which warns. So a
+    # warning in src@apple fails no build; the common sources still compile strictly for the other targets.
     allWarningsAsErrors: false
     freeCompilerArgs: [-Xexport-kdoc]
 

@@ -26,39 +26,60 @@ private fun isSpace(c: Char) = c == ' ' || c == '\t' || c == '\u00a0' || c == '\
 internal fun wrapText(text: String, width: Float, measurer: Im4TextMeasurer): List<String> =
     text.replace("\r", "").split('\n').flatMap { wrapParagraph(it, width, measurer) }
 
+/**
+ * Adds up widths rather than measuring each line as it grows, so the cost stays in proportion to the text however many
+ * words end up on one line.
+ */
 private fun wrapParagraph(paragraph: String, width: Float, measurer: Im4TextMeasurer): List<String> {
     val lines = mutableListOf<String>()
     var start = 0
+    var used = 0f
     var hasInk = false
-    var at = 0
 
-    fun fits(end: Int) = measurer.width(paragraph.substring(start, end)) <= width
-
-    fun breakBefore(index: Int) {
-        lines += paragraph.substring(start, index)
-        start = index
+    fun breakUnlessFits(from: Int, partWidth: Float) {
+        if (!hasInk || used + partWidth <= width + TOLERANCE) return
+        lines += paragraph.substring(start, from).trimEnd(::isSpace)
+        start = from
+        used = 0f
         hasInk = false
     }
+
+    fun add(from: Int, partWidth: Float) {
+        breakUnlessFits(from, partWidth)
+        used += partWidth
+        hasInk = true
+    }
+    var at = 0
     while (at < paragraph.length) {
+        val end = paragraph.runEnd(at)
+        val runWidth = measurer.width(paragraph.substring(at, end))
         if (isSpace(paragraph[at])) {
-            at++
-            continue
-        }
-        var end = at
-        while (end < paragraph.length && !isSpace(paragraph[end])) end++
-        if (hasInk && !fits(end)) breakBefore(at)
-        if (!fits(end)) {
-            // Wider than the box, so break inside the word.
-            while (at < end) {
-                val next = at + if (paragraph[at].isHighSurrogate() && at + 1 < end) 2 else 1
-                if (hasInk && !fits(next)) breakBefore(at)
-                hasInk = true
-                at = next
+            used += runWidth
+        } else if (runWidth <= width + TOLERANCE) {
+            add(at, runWidth)
+        } else {
+            // Wider than the box, so it gets its own line and breaks between characters.
+            breakUnlessFits(at, runWidth)
+            var from = at
+            while (from < end) {
+                val to = from + if (paragraph[from].isHighSurrogate() && from + 1 < end) 2 else 1
+                add(from, measurer.width(paragraph.substring(from, to)))
+                from = to
             }
         }
-        hasInk = true
         at = end
     }
-    lines += paragraph.substring(start)
+    lines += paragraph.substring(start).trimEnd(::isSpace)
     return lines
 }
+
+/** The end of the run of spaces, or of other characters, that starts at [from]. */
+private fun String.runEnd(from: Int): Int {
+    val space = isSpace(this[from])
+    var end = from + 1
+    while (end < length && isSpace(this[end]) == space) end++
+    return end
+}
+
+/** Keeps a line that fits exactly from breaking on a rounding error. */
+private const val TOLERANCE = 1e-3f

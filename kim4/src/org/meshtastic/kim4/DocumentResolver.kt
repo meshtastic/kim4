@@ -63,11 +63,19 @@ private fun RawDocument.dot(dot: RawFigure.Dot): Im4Shape? {
     if (color == 0) return null
     val radius = dot.style.strokeWidth / 2.0
     val disc = Outline.Ellipse(dot.point.center, radius, 0.0, 0.0, radius)
-    return Im4Shape(fillArgb = color, strokeArgb = 0, dot.style.strokeWidth.toFloat(), disc)
+    return Im4Shape(fillArgb = color, strokeArgb = 0, strokeWidth = 0f, disc)
 }
 
 private fun RawDocument.polygon(style: RawStyle, points: List<RawPoint>, closed: Boolean): Im4Shape? {
-    val corners = points.filterIndexed { i, point -> i == 0 || point != points[i - 1] }
+    val distinct = points.filterIndexed { i, point -> i == 0 || point != points[i - 1] }
+    // Closing draws the last side, so a corner there would add a side without length.
+    val corners = if (closed && distinct.size > 1 &&
+        distinct.last() == distinct.first()
+    ) {
+        distinct.dropLast(1)
+    } else {
+        distinct
+    }
     if (corners.size > 1) return shape(style, Outline.Polygon(corners.map { it.center }, closed))
     // Graphics libraries disagree on an open stroke without length, which shows as its two square caps.
     val stroke = color(style.stroke)
@@ -78,7 +86,7 @@ private fun RawDocument.polygon(style: RawStyle, points: List<RawPoint>, closed:
         listOf(-half to -half, half to -half, half to half, -half to half).map { (dx, dy) ->
             Position(center.x + dx, center.y + dy)
         }
-    return Im4Shape(fillArgb = stroke, strokeArgb = 0, style.strokeWidth.toFloat(), Outline.Polygon(square, true))
+    return Im4Shape(fillArgb = stroke, strokeArgb = 0, strokeWidth = 0f, Outline.Polygon(square, true))
 }
 
 private fun RawDocument.text(text: RawFigure.Text): Im4Text? {
