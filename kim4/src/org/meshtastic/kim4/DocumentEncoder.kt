@@ -68,14 +68,20 @@ private const val FIRST_EXTENDED_PROFILE = 16
 private const val REPEAT_WINDOW = 8
 private val DELTA_WIDTHS = 3..6
 
-/** The bytes of the document. [raster] encodes the body of each raster layer. */
-internal fun RawDocument.encode(raster: (RawFigure.Raster) -> RasterBody): ByteArray = Encoder(this, raster).encode()
+/**
+ * The bytes of the document. [raster] encodes the body of each raster layer. [texts] keeps the Im4Txt bits of each
+ * string, so pass one map to every encode of the same texts.
+ */
+internal fun RawDocument.encode(
+    texts: MutableMap<String, BooleanArray> = mutableMapOf(),
+    raster: (RawFigure.Raster) -> RasterBody,
+): ByteArray = Encoder(this, texts, raster).encode()
 
 /** How many bits [figure] takes written in full, without its style. Text is not measured. */
 internal fun bitsOf(figure: RawFigure.Styled, width: Int, height: Int): Int {
     val empty =
         RawDocument(width, height, Profile.Rgb4096, emptyList(), null, figure.style, emptyList(), contentBits = 0)
-    return Encoder(empty) { error("A figure has no raster") }.fullBits(figure)
+    return Encoder(empty, mutableMapOf()) { error("A figure has no raster") }.fullBits(figure)
 }
 
 /** The text settings that stay until a text changes them. */
@@ -95,7 +101,11 @@ private class ColorRun(val figures: List<RawFigure.Styled>, val bits: BitWriter)
  * Writes every form the format allows for each figure and keeps the shortest, the first of equals. The forms are
  * tried in the reference encoder's order, so the bytes are its bytes.
  */
-private class Encoder(private val document: RawDocument, private val raster: (RawFigure.Raster) -> RasterBody) {
+private class Encoder(
+    private val document: RawDocument,
+    private val texts: MutableMap<String, BooleanArray>,
+    private val raster: (RawFigure.Raster) -> RasterBody,
+) {
     private val width = document.width
     private val height = document.height
     private val profile = document.profile
@@ -497,7 +507,7 @@ private class Encoder(private val document: RawDocument, private val raster: (Ra
         text.width?.let { out.bits(it - 1, xBits) }
         if (aligned) out.bits(text.align.ordinal, 2)
         if (sized) out.bits(text.fontSize - 1, scalarBits)
-        val encoded = encodeText(text.text)
+        val encoded = texts.getOrPut(text.text) { encodeText(text.text) }
         out.compactUint(encoded.size)
         encoded.forEach(out::bit)
         return out

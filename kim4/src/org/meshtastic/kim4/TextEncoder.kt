@@ -26,6 +26,8 @@ private const val LINE_FEED = 0x0a
 private const val NO_LANGUAGE = 7
 private const val UTF8_RUN_BYTES = 32
 private const val PUNCTUATION_BITS = 8
+private const val PRIMARY_BITS = 7
+private const val EXTENSION_BITS = 9
 private const val SHIFT_BITS = 5
 private const val TOGGLE_LANGUAGE_BITS = 6
 private const val SWITCH_LANGUAGE_BITS = 17
@@ -35,22 +37,29 @@ private const val CASE_MODE_BITS = 9
 /** The bits of [text] as Im4Txt, in the order they are sent: the shortest of the language models and raw UTF-8. */
 internal fun encodeText(text: String): BooleanArray {
     val runes = normalize(text)
-    val casing = Casing.of(runes)
+    val letters = Letters(runes, Casing.of(runes))
     var best: Built? = null
-    for (first in TXT_MODELS.indices) {
-        for (second in TXT_MODELS.indices + null) {
-            if (second == first) continue
-            val built = Built(first, second, Planner(runes, casing, first, second).plan())
-            if (best == null || built.isBetterThan(best)) best = built
+
+    fun consider(first: Int, second: Int?, plan: Plan?) {
+        val built = Built(first, second, plan)
+        if (best.let { it == null || built.isBetterThan(it) }) best = built
+    }
+    // Two languages plan alike whichever starts, so each pair shares what it has worked out.
+    for (low in TXT_MODELS.indices) {
+        consider(low, null, Planner(letters, low, LANGUAGE_NONE).plan(low))
+        for (high in low + 1 until TXT_MODELS.size) {
+            val planner = Planner(letters, low, high)
+            consider(low, high, planner.plan(low))
+            consider(high, low, planner.plan(high))
         }
     }
     val chosen = checkNotNull(best) { "There is no language model" }
     val planned = TextBits()
     planned.header(chosen.first, chosen.second ?: NO_LANGUAGE)
-    var token = chosen.plan.tokens
-    while (token != null) {
-        token.write(planned)
-        token = token.next
+    var plan = chosen.plan
+    while (plan != null) {
+        letters.write(planned, plan)
+        plan = plan.rest
     }
     val raw = rawUtf8(runes)
     val rawBytes = (raw.size + 7) / 8
@@ -89,61 +98,89 @@ private class TextBits {
     fun toBooleanArray(): BooleanArray = bits.toBooleanArray()
 }
 
-/** One token of a plan, and those after it. */
-private class Token(val kind: Kind, val value: Int, val next: Token?, val bytes: ByteArray? = null) {
-    enum class Kind {
-        Top4,
-        Primary,
-        Punctuation,
-        Extension,
-        Shift,
-        ToggleLanguage,
-        SwitchLanguage,
-        ToggleCaseMode,
-        Utf8Run,
-    }
+private const val LANGUAGE_NONE = -1
 
-    fun write(out: TextBits) {
-        when (kind) {
-            // Ranks 0 to 3 are 00, 010, 0110 and 0111.
-            Kind.Top4 ->
-                when (value) {
-                    0 -> out.add(0, 2)
-                    1 -> out.add(2, 3)
-                    else -> out.add(value + 4, 4)
-                }
+// A node's context: the start, after punctuation, or FIRST_SYMBOL plus the symbol last written.
+private const val AT_START = 0
+private const val AFTER_PUNCTUATION = 1
+private const val FIRST_SYMBOL = 2
+private const val CONTEXTS = 66
 
-            Kind.Primary -> {
-                out.add(2, 2)
-                out.add(value, 5)
-            }
+/** What each model makes of each character, worked out once for all language pairs. */
+private class Letters(val runes: IntArray, private val casing: Casing) {
+    val languages = TXT_MODELS.size
 
-            Kind.Punctuation -> {
+    val punctuation = IntArray(runes.size) { TXT_PUNCTUATION.indexOf(runes[it]) }
+
+    /** The symbol each model writes a character as, or -1. */
+    private val symbols =
+        IntArray(runes.size * languages) {
+            val model = TXT_MODELS[it % languages]
+            val position = it / languages
+            val rune = model.normalize(runes[position])
+            if (rune == null || (position in casing.shifts && model.caseOf(rune) == null)) -1 else model.indexOf(rune)
+        }
+
+    val supported =
+        BooleanArray(runes.size) { position ->
+            punctuation[position] >= 0 || TXT_MODELS.any { it.normalize(runes[position]) != null }
+        }
+
+    fun symbol(position: Int, language: Int): Int = symbols[position * languages + language]
+
+    fun shifted(position: Int): Boolean = position in casing.shifts
+
+    fun togglesCaps(position: Int): Boolean = position in casing.toggles
+
+    /** Writes the tokens of the first step of [plan]. */
+    fun write(out: TextBits, plan: Plan) {
+        val value = plan.choice ushr KIND_BITS
+        when (plan.choice and (1 shl KIND_BITS) - 1) {
+            KIND_PUNCTUATION -> {
                 out.add(6, 3)
                 out.add(value, 5)
             }
 
-            Kind.Extension -> {
-                out.add(14, 4)
-                out.add(value, 5)
-            }
-
-            Kind.Shift -> out.add(30, 5)
-
-            Kind.ToggleLanguage -> out.add(62, 6)
-
-            Kind.SwitchLanguage -> {
-                control(out, 0)
-                out.add(value, 8)
-            }
-
-            Kind.ToggleCaseMode -> control(out, 3)
-
-            Kind.Utf8Run -> {
-                val run = checkNotNull(bytes) { "A run has bytes" }
+            KIND_RUN -> {
+                val run = utf8(runes, plan.position, value)
                 control(out, 2)
                 out.add(run.size - 1, 5)
                 run.forEach { out.add(it.toInt() and 0xff, 8) }
+            }
+
+            else -> writeSymbol(out, value)
+        }
+    }
+
+    private fun writeSymbol(out: TextBits, value: Int) {
+        val language = value and 7
+        val symbol = value ushr 3 and 63
+        val rank = (value ushr 9 and 7) - 1
+        val reach = value ushr 12 and 3
+        if (reach == REACH_TOGGLED) out.add(62, 6)
+        if (reach == REACH_SWITCHED) {
+            control(out, 0)
+            out.add(language, 8)
+        }
+        if (value and (1 shl 14) != 0) control(out, 3)
+        if (value and (1 shl 15) != 0) out.add(30, 5)
+        val primary = TXT_MODELS[language].primaryCount
+        when {
+            // Ranks 0 to 3 are 00, 010, 0110 and 0111.
+            rank == 0 -> out.add(0, 2)
+
+            rank == 1 -> out.add(2, 3)
+
+            rank > 1 -> out.add(rank + 4, 4)
+
+            symbol < primary -> {
+                out.add(2, 2)
+                out.add(symbol, 5)
+            }
+
+            else -> {
+                out.add(14, 4)
+                out.add(symbol - primary, 5)
             }
         }
     }
@@ -152,202 +189,240 @@ private class Token(val kind: Kind, val value: Int, val next: Token?, val bytes:
         out.add(63, 6)
         out.add(code, 3)
     }
+
+    /** Where [symbol] stands among the four predictions of [context], or -1. */
+    fun rankOf(language: Int, symbol: Int, context: Int): Int {
+        val model = TXT_MODELS[language]
+        val rune = TXT_RUNES[model.symbolOffset + symbol]
+        for (rank in 0 until 4) {
+            val predicted =
+                when (context) {
+                    AT_START -> model.startTop4[rank]
+                    AFTER_PUNCTUATION -> model.punctuationStartTop4[rank]
+                    else -> TXT_TOP4[model.top4Offset + (context - FIRST_SYMBOL) * 4 + rank]
+                }
+            if (TXT_RUNES[model.symbolOffset + predicted] == rune) return rank
+        }
+        return -1
+    }
+
+    companion object {
+        /** A symbol token: 3 bits of language, 6 of symbol, 3 of rank, 2 of reach, then caps lock and shift. */
+        fun pack(language: Int, symbol: Int, rank: Int, reach: Int, caps: Boolean, shift: Boolean): Int {
+            val flags = (if (caps) 1 shl 14 else 0) or (if (shift) 1 shl 15 else 0)
+            val value = language or (symbol shl 3) or (rank + 1 shl 9) or (reach shl 12) or flags
+            return KIND_SYMBOL or (value shl KIND_BITS)
+        }
+    }
 }
 
-/** How a run of the text is best encoded, and what that costs. */
+// How a token takes its characters, packed into Plan.choice from the low bits up.
+private const val KIND_SYMBOL = 0
+private const val KIND_PUNCTUATION = 1
+private const val KIND_RUN = 2
+private const val KIND_BITS = 2
+private const val REACH_TOGGLED = 1
+private const val REACH_SWITCHED = 2
+
+/**
+ * The best way to encode the text from one point: [choice] takes the characters from [position], then comes [rest].
+ */
 private class Plan(
     val characters: Int,
     val bits: Int,
     val tokenCount: Int,
     val switches: Int,
     val top4Hits: Int,
-    val tokens: Token?,
-) {
-    fun prepend(
-        kind: Token.Kind,
-        value: Int,
-        cost: Int,
-        covers: Int = 0,
-        switched: Int = 0,
-        hits: Int = 0,
-        bytes: ByteArray? = null,
-    ) = Plan(
-        characters + covers,
-        bits + cost,
-        tokenCount + 1,
-        switches + switched,
-        top4Hits + hits,
-        Token(kind, value, tokens, bytes),
-    )
-}
+    val position: Int,
+    val choice: Int,
+    val rest: Plan?,
+)
 
-private val PLAN_ORDER: Comparator<Plan> =
-    compareByDescending<Plan> { it.characters }
-        .thenBy { it.bits }
-        .thenBy { it.tokenCount }
-        .thenBy { it.switches }
-        .thenByDescending { it.top4Hits }
-
-private class Built(val first: Int, val second: Int?, val plan: Plan) {
+private class Built(val first: Int, val second: Int?, val plan: Plan?) {
     fun isBetterThan(other: Built): Boolean = ORDER.compare(this, other) < 0
 
     private companion object {
         val ORDER: Comparator<Built> =
-            compareByDescending<Built> { it.plan.characters }
-                .thenBy { it.plan.bits }
-                .thenBy { it.plan.switches }
+            compareByDescending<Built> { it.plan?.characters ?: 0 }
+                .thenBy { it.plan?.bits ?: 0 }
+                .thenBy { it.plan?.switches ?: 0 }
                 .thenBy { if (it.second == null) 1 else 2 }
                 .thenBy { it.first }
                 .thenBy { it.second ?: Int.MAX_VALUE }
     }
 }
 
-/** What the next symbol is predicted from: the start, punctuation, or the symbol [previous]. */
-private data class Context(val previous: Int) {
-    companion object {
-        val Start = Context(-1)
-        val AfterPunctuation = Context(-2)
-    }
-}
+/** Plans the text for the languages [low] and [high], the latter [LANGUAGE_NONE] when there is one language. */
+private class Planner(private val letters: Letters, private val low: Int, private val high: Int) {
+    private val size = letters.runes.size
+    private val memo = arrayOfNulls<Plan>(size * letters.languages * CONTEXTS)
+    private val pending = mutableListOf<Int>()
 
-private data class Node(val position: Int, val language: Int, val context: Context)
-
-/** One way to encode the character at a node: [wrap] puts its tokens before the plan of the rest. */
-private class Step(val rest: Node, val wrap: (Plan) -> Plan)
-
-private class Planner(
-    private val runes: IntArray,
-    private val casing: Casing,
-    private val first: Int,
-    private val second: Int?,
-) {
-    private val memo = HashMap<Node, Plan>()
+    // The best candidate of the node being worked out, and whether every candidate's rest was known.
+    private var complete = true
+    private var characters = 0
+    private var bits = 0
+    private var tokens = 0
+    private var switches = 0
+    private var hits = 0
+    private var choice = 0
+    private var rest: Plan? = null
 
     // An explicit stack, so that a long text does not overflow the call stack.
-    fun plan(): Plan {
-        val root = Node(0, first, Context.Start)
-        val pending = mutableListOf(root)
+    fun plan(language: Int): Plan? {
+        if (size == 0) return null
+        val root = node(0, language, AT_START)
+        pending += root
         while (pending.isNotEmpty()) {
             val node = pending.last()
-            if (node.position >= runes.size || node in memo) {
+            if (memo[node] != null) {
                 pending.removeAt(pending.lastIndex)
                 continue
             }
-            val steps = steps(node)
-            val missing = steps.filter { it.rest.position < runes.size && it.rest !in memo }
-            if (missing.isEmpty()) {
-                memo[node] = steps.map { it.wrap(planOf(it.rest)) }.minWith(PLAN_ORDER)
-                pending.removeAt(pending.lastIndex)
-            } else {
-                missing.forEach { pending += it.rest }
+            val depth = pending.size
+            val position = node / CONTEXTS / letters.languages
+            complete = true
+            characters = 0
+            candidates(position, node / CONTEXTS % letters.languages, node % CONTEXTS)
+            if (complete) {
+                memo[node] = Plan(characters, bits, tokens, switches, hits, position, choice, rest)
+                pending.removeAt(depth - 1)
             }
         }
-        return planOf(root)
+        return memo[root]
     }
 
-    private fun planOf(node: Node): Plan =
-        if (node.position >= runes.size) Plan(0, 0, 0, 0, 0, null) else memo.getValue(node)
+    private fun node(position: Int, language: Int, context: Int) =
+        (position * letters.languages + language) * CONTEXTS + context
 
-    private fun steps(node: Node): List<Step> {
-        val position = node.position
-        val rune = runes[position]
-        val steps = mutableListOf<Step>()
-        val punctuation = TXT_PUNCTUATION.indexOf(rune)
-        if (punctuation >= 0) {
-            val context =
-                when {
-                    rune == LINE_FEED -> Context.Start
-                    rune != SPACE -> Context.AfterPunctuation
-                    node.context.previous >= 0 -> node.context
-                    else -> Context.Start
-                }
-            steps +=
-                Step(Node(position + 1, node.language, context)) {
-                    it.prepend(Token.Kind.Punctuation, punctuation, PUNCTUATION_BITS, covers = 1)
-                }
-        }
-        symbol(position, node.language, node.context)?.let { steps += it }
+    /** The ways to write the character at [position]: punctuation, then the current, other and remaining languages. */
+    private fun candidates(position: Int, language: Int, context: Int) {
+        val punctuation = letters.punctuation[position]
+        if (punctuation >= 0) punctuation(position, language, context, punctuation)
+        symbol(position, language, context, 0)
         val toggled =
             when {
-                second == null -> null
-                node.language == first -> second
-                node.language == second -> first
-                else -> null
+                high == LANGUAGE_NONE -> LANGUAGE_NONE
+                language == low -> high
+                language == high -> low
+                else -> LANGUAGE_NONE
             }
-        if (toggled != null) {
-            symbol(position, toggled, Context.Start)?.let { step ->
-                steps +=
-                    Step(step.rest) {
-                        step.wrap(it).prepend(Token.Kind.ToggleLanguage, 0, TOGGLE_LANGUAGE_BITS, switched = 1)
-                    }
-            }
+        if (toggled != LANGUAGE_NONE) symbol(position, toggled, AT_START, REACH_TOGGLED)
+        for (other in 0 until letters.languages) {
+            if (other != language && other != toggled) symbol(position, other, AT_START, REACH_SWITCHED)
         }
-        for (other in TXT_MODELS.indices) {
-            if (other == node.language || other == toggled) continue
-            symbol(position, other, Context.Start)?.let { step ->
-                steps +=
-                    Step(step.rest) {
-                        step.wrap(it).prepend(Token.Kind.SwitchLanguage, other, SWITCH_LANGUAGE_BITS, switched = 1)
-                    }
-            }
-        }
-        if (steps.isEmpty()) steps += utf8Run(position, node.language)
-        return steps
+        // No character was covered, so no model and no punctuation can take this one.
+        if (complete && characters == 0) utf8Run(position, language)
     }
 
-    /** The character as a symbol of [language], or null when that model cannot write it. */
-    private fun symbol(position: Int, language: Int, context: Context): Step? {
-        val model = TXT_MODELS[language]
-        val rune = model.normalize(runes[position]) ?: return null
-        val shift = position in casing.shifts
-        if (shift && model.caseOf(rune) == null) return null
-        val at = model.indexOf(rune)
-        val rank = model.rankOf(rune, context)
-        val kind: Token.Kind
-        val value: Int
-        val cost: Int
-        if (rank >= 0) {
-            kind = Token.Kind.Top4
-            value = rank
-            cost = minOf(rank + 2, 4)
-        } else if (at < model.primaryCount) {
-            kind = Token.Kind.Primary
-            value = at
-            cost = 7
-        } else {
-            kind = Token.Kind.Extension
-            value = at - model.primaryCount
-            cost = 9
+    private fun punctuation(position: Int, language: Int, context: Int, id: Int) {
+        val rune = letters.runes[position]
+        val after =
+            when {
+                rune == LINE_FEED -> AT_START
+                rune != SPACE -> AFTER_PUNCTUATION
+                context >= FIRST_SYMBOL -> context
+                else -> AT_START
+            }
+        offer(position + 1, language, after, 1, PUNCTUATION_BITS, 1, 0, 0, KIND_PUNCTUATION or (id shl KIND_BITS))
+    }
+
+    /** The character as a symbol of [language], when that model can write it. */
+    private fun symbol(position: Int, language: Int, context: Int, reach: Int) {
+        val symbol = letters.symbol(position, language)
+        if (symbol < 0) return
+        val rank = letters.rankOf(language, symbol, context)
+        val caps = letters.togglesCaps(position)
+        val shift = letters.shifted(position)
+        var cost =
+            when {
+                rank >= 0 -> minOf(rank + 2, 4)
+                symbol < TXT_MODELS[language].primaryCount -> PRIMARY_BITS
+                else -> EXTENSION_BITS
+            }
+        var count = 1
+        if (reach != 0) {
+            cost += if (reach == REACH_TOGGLED) TOGGLE_LANGUAGE_BITS else SWITCH_LANGUAGE_BITS
+            count++
         }
-        val toggle = position in casing.toggles
-        return Step(Node(position + 1, language, Context(rune))) {
-            var plan = it.prepend(kind, value, cost, covers = 1, hits = if (rank >= 0) 1 else 0)
-            if (shift) plan = plan.prepend(Token.Kind.Shift, 0, SHIFT_BITS)
-            if (toggle) plan = plan.prepend(Token.Kind.ToggleCaseMode, 0, CASE_MODE_BITS)
-            plan
+        if (caps) {
+            cost += CASE_MODE_BITS
+            count++
         }
+        if (shift) {
+            cost += SHIFT_BITS
+            count++
+        }
+        val packed = Letters.pack(language, symbol, rank, reach, caps, shift)
+        val switched = if (reach == 0) 0 else 1
+        val hit = if (rank >= 0) 1 else 0
+        offer(position + 1, language, FIRST_SYMBOL + symbol, 1, cost, count, switched, hit, packed)
     }
 
     /** The characters from [position] that no model has, as UTF-8. */
-    private fun utf8Run(position: Int, language: Int): Step {
+    private fun utf8Run(position: Int, language: Int) {
         var end = position
         var length = 0
-        while (end < runes.size && !isSupported(runes[end])) {
-            length += utf8(runes, end, end + 1).size
+        while (end < size && !letters.supported[end]) {
+            length += utf8(letters.runes, end, end + 1).size
             if (length > UTF8_RUN_BYTES && end > position) break
             end++
         }
         // A character that needs a shift no model can give still goes out, alone.
         if (end == position) end++
-        val bytes = utf8(runes, position, end)
-        val covers = end - position
-        return Step(Node(end, language, Context.Start)) {
-            it.prepend(Token.Kind.Utf8Run, 0, UTF8_RUN_OVERHEAD_BITS + bytes.size * 8, covers, bytes = bytes)
-        }
+        val cost = UTF8_RUN_OVERHEAD_BITS + utf8(letters.runes, position, end).size * 8
+        offer(end, language, AT_START, end - position, cost, 1, 0, 0, KIND_RUN or (end shl KIND_BITS))
     }
 
-    private fun isSupported(rune: Int): Boolean =
-        rune in TXT_PUNCTUATION || TXT_MODELS.any { it.normalize(rune) != null }
+    /**
+     * Takes the candidate if it beats the best so far by characters covered, then bits, tokens, language switches and
+     * predictions. The first of equals stays.
+     */
+    private fun offer(
+        next: Int,
+        language: Int,
+        context: Int,
+        covers: Int,
+        cost: Int,
+        count: Int,
+        switched: Int,
+        hit: Int,
+        packed: Int,
+    ) {
+        var after: Plan? = null
+        if (next < size) {
+            val node = node(next, language, context)
+            after = memo[node]
+            if (after == null) {
+                pending += node
+                complete = false
+            }
+        }
+        if (!complete) return
+        val allCharacters = covers + (after?.characters ?: 0)
+        val allBits = cost + (after?.bits ?: 0)
+        val allTokens = count + (after?.tokenCount ?: 0)
+        val allSwitches = switched + (after?.switches ?: 0)
+        val allHits = hit + (after?.top4Hits ?: 0)
+        val wins =
+            when {
+                characters == 0 -> true
+                allCharacters != characters -> allCharacters > characters
+                allBits != bits -> allBits < bits
+                allTokens != tokens -> allTokens < tokens
+                allSwitches != switches -> allSwitches < switches
+                else -> allHits > hits
+            }
+        if (wins) {
+            characters = allCharacters
+            bits = allBits
+            tokens = allTokens
+            switches = allSwitches
+            hits = allHits
+            choice = packed
+            rest = after
+        }
+    }
 }
 
 private fun TxtModel.indexOf(rune: Int): Int {
@@ -366,22 +441,6 @@ private fun TxtModel.normalize(rune: Int): Int? {
     if (indexOf(rune) >= 0) return rune
     for (i in 0 until caseCount) if (TXT_RUNES[caseOffset + i * 2 + 1] == rune) return TXT_RUNES[caseOffset + i * 2]
     return null
-}
-
-/** Where [rune] stands among the four predictions, or -1. */
-private fun TxtModel.rankOf(rune: Int, context: Context): Int {
-    val previous = if (context.previous >= 0) indexOf(context.previous) else -1
-    for (rank in 0 until 4) {
-        val predicted =
-            when {
-                context == Context.Start -> startTop4[rank]
-                context == Context.AfterPunctuation -> punctuationStartTop4[rank]
-                previous >= 0 -> TXT_TOP4[top4Offset + previous * 4 + rank]
-                else -> return -1
-            }
-        if (TXT_RUNES[symbolOffset + predicted] == rune) return rank
-    }
-    return -1
 }
 
 /** Where to switch caps lock and where to shift one letter, chosen apart from the languages. */
