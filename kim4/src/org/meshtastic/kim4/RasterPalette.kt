@@ -34,9 +34,17 @@ internal fun localBits(count: Int): Int = bitLength(count - 1)
 
 /** The distinct [pixels], most frequent first, then by value. */
 internal fun frequencyPalette(pixels: IntArray): IntArray {
-    val counts = HashMap<Int, Int>()
-    for (pixel in pixels) counts[pixel] = (counts[pixel] ?: 0) + 1
-    return counts.keys.sortedWith(compareByDescending<Int> { counts.getValue(it) }.thenBy { it }).toIntArray()
+    var highest = 0
+    for (pixel in pixels) if (pixel > highest) highest = pixel
+    val counts = IntArray(highest + 1)
+    var distinct = 0
+    for (pixel in pixels) if (counts[pixel]++ == 0) distinct++
+    // One number a color that sorts by falling count, then by value.
+    val keys = LongArray(distinct)
+    var next = 0
+    for (color in counts.indices) if (counts[color] > 0) keys[next++] = (-counts[color].toLong() shl 32) + color
+    keys.sort()
+    return IntArray(distinct) { keys[it].toInt() }
 }
 
 /**
@@ -50,9 +58,21 @@ internal class RasterPalette(private val profile: Profile, private val quick: Bo
 
     fun color(w: RasterBitWriter, entry: Int) = w.bits(ref(entry), profile.colorBits)
 
+    // A search asks about one block once for every algorithm, and never changes a block's pixels.
+    private var lastPixels: IntArray? = null
+    private var lastFrequency = IntArray(0)
+
+    private fun frequencyOf(pixels: IntArray): IntArray {
+        if (pixels !== lastPixels) {
+            lastFrequency = frequencyPalette(pixels)
+            lastPixels = pixels
+        }
+        return lastFrequency
+    }
+
     /** The palette orders to try, in the order that breaks a tie. */
     fun variants(pixels: IntArray, orderSensitive: Boolean, first: Int): List<IntArray> {
-        val frequency = frequencyPalette(pixels)
+        val frequency = frequencyOf(pixels)
         if (quick) return listOf(frequency)
         val variants = mutableListOf(frequency)
         fun add(palette: IntArray) {

@@ -46,6 +46,16 @@ private val LADDER =
 /** One way to quantize the photo. */
 internal data class Candidate(val colors: Int, val lambda: Double)
 
+/** Everything a raster body depends on. */
+private data class BodyKey(
+    val width: Int,
+    val height: Int,
+    val profile: Profile,
+    val quick: Boolean,
+    val transparent: Int?,
+    val pixels: List<Int>,
+)
+
 /** A candidate at the largest size found to fit. */
 private class Found(
     val candidate: Candidate,
@@ -70,6 +80,10 @@ internal class Fitter(
     var isRefined: Boolean = false
         private set
 
+    /** Whether the quick search of a photo is over, which only the timing program reads. */
+    var isSearched: Boolean = false
+        private set
+
     @Volatile
     private var cancelled = false
 
@@ -79,6 +93,9 @@ internal class Fitter(
     private var changed = false
     private var closest: Im4Encoding? = null
     private var published = emptyList<Im4Encoding>()
+
+    /** The raster bodies written so far: candidates that differ in smoothing often give the same cells. */
+    private val bodies = mutableMapOf<BodyKey, RasterBody>()
     private val texts = mutableMapOf<String, BooleanArray>()
 
     private val steps =
@@ -125,7 +142,10 @@ internal class Fitter(
         val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
         val bytes =
             raw.encode(texts) {
-                encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, { cancelled }, it.transparent)
+                val key = BodyKey(it.width, it.height, raw.profile, quick, it.transparent, it.pixels.asList())
+                bodies.getOrPut(key) {
+                    encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, { cancelled }, it.transparent)
+                }
             }
         val fits = bytes.size <= options.maxBytes
         val smallest = closest
@@ -168,6 +188,7 @@ internal class Fitter(
         val search = PhotoSearch(PhotoSource(photo, sketch.backgroundArgb, reference))
         with(search) {
             quick()
+            isSearched = true
             refine()
         }
         isRefined = true

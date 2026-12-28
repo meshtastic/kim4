@@ -35,38 +35,64 @@ internal class Score(val error: Double, val structure: Double)
 /**
  * Scores cells against [reference], a [width] x [height] image in linear light. Both numbers follow the reference
  * pipeline the constants were measured with, which takes its SSIM from scikit-image.
+ *
+ * Its scratch arrays make it good for one thread at a time.
  */
 internal class PhotoScore(reference: DoubleArray, private val width: Int, private val height: Int) {
-    private val errorKernel = gaussian(2.0, 6)
-    private val ssimKernel = gaussian(1.5, SSIM_RADIUS)
-    private val blurred = oklab(blurColor(reference))
-    private val lightness = lightness(reference)
-    private val mean = window(lightness)
-    private val square = window(DoubleArray(lightness.size) { lightness[it] * lightness[it] })
+    private val size = width * height
+    private val errorFilter = Filter(gaussian(2.0, 6), mirror = false)
+    private val ssimFilter = Filter(gaussian(1.5, SSIM_RADIUS), mirror = true)
+    private val across = DoubleArray(size)
+    private val plane = DoubleArray(size)
+    private val soft = DoubleArray(size * 3)
+    private val other = DoubleArray(size)
+    private val work = DoubleArray(size)
+    private val otherMean = DoubleArray(size)
+    private val otherSquare = DoubleArray(size)
+    private val product = DoubleArray(size)
+
+    private val blurred = oklab(DoubleArray(size * 3).also { blurColor(reference, null, null, it) })
+    private val lightness = oklab(reference).let { lab -> DoubleArray(size) { lab[it * 3] } }
+    private val mean = DoubleArray(size).also { ssimFilter.apply(lightness, it) }
+    private val square =
+        DoubleArray(size).also { ssimFilter.apply(DoubleArray(size) { i -> lightness[i] * lightness[i] }, it) }
 
     /** Scores [argb], [columns] x [rows] cells drawn at the reference's size with nearest neighbor scaling. */
     fun measure(argb: IntArray, columns: Int, rows: Int): Score {
-        val drawn =
-            IntArray(width * height) {
-                val x = (2 * (it % width) + 1) * columns / (2 * width)
-                val y = (2 * (it / width) + 1) * rows / (2 * height)
-                argb[y * columns + x]
-            }
-        val linear = linearOfArgb(drawn)
-        return Score(error(linear), structure(lightness(linear)))
+        val across = IntArray(width) { (2 * it + 1) * columns / (2 * width) }
+        val down = IntArray(height) { (2 * it + 1) * rows / (2 * height) }
+        val cell = IntArray(size) { down[it / width] * columns + across[it % width] }
+        val linear = linearOfArgb(argb)
+        return Score(error(linear, cell, down), structure(oklab(linear), cell, down))
     }
 
-    private fun error(linear: DoubleArray): Double {
-        val lab = oklab(blurColor(linear))
+    private fun error(cells: DoubleArray, cell: IntArray, down: IntArray): Double {
+        blurColor(cells, cell, down, soft)
+        val lab = DoubleArray(3)
+        val pixel = DoubleArray(3)
         var sum = 0.0
-        for (i in lab.indices) sum += (lab[i] - blurred[i]) * (lab[i] - blurred[i])
-        return 100 * sqrt(sum / (width * height))
+        for (p in 0 until size) {
+            val at = p * 3
+            // Flat areas blur to runs of one color, whose Oklab is worth keeping.
+            if (p == 0 || soft[at] != pixel[0] || soft[at + 1] != pixel[1] || soft[at + 2] != pixel[2]) {
+                soft.copyInto(pixel, 0, at, at + 3)
+                oklab(pixel, lab)
+            }
+            for (channel in 0 until 3) {
+                val difference = lab[channel] - blurred[at + channel]
+                sum += difference * difference
+            }
+        }
+        return 100 * sqrt(sum / size)
     }
 
-    private fun structure(other: DoubleArray): Double {
-        val otherMean = window(other)
-        val otherSquare = window(DoubleArray(other.size) { other[it] * other[it] })
-        val product = window(DoubleArray(other.size) { other[it] * lightness[it] })
+    private fun structure(cells: DoubleArray, cell: IntArray, down: IntArray): Double {
+        for (i in 0 until size) other[i] = cells[cell[i] * 3]
+        ssimFilter.apply(other, otherMean, down)
+        for (i in 0 until size) work[i] = other[i] * other[i]
+        ssimFilter.apply(work, otherSquare, down)
+        for (i in 0 until size) work[i] = other[i] * lightness[i]
+        ssimFilter.apply(work, product)
         // A side too short for a whole window keeps its border.
         val border = if (minOf(width, height) > 2 * SSIM_RADIUS) SSIM_RADIUS else 0
         var sum = 0.0
@@ -85,44 +111,50 @@ internal class PhotoScore(reference: DoubleArray, private val width: Int, privat
         return sum / ((width - 2 * border) * (height - 2 * border))
     }
 
-    private fun lightness(linear: DoubleArray): DoubleArray {
-        val lab = oklab(linear)
-        return DoubleArray(width * height) { lab[it * 3] }
-    }
-
-    private fun blurColor(linear: DoubleArray): DoubleArray {
-        val result = DoubleArray(linear.size)
+    /**
+     * Blurs the three channels of [colors] into [into]. With [cell], [colors] holds cells and [cell] names the one
+     * each pixel shows; [down] is then the row of cells of each row of pixels.
+     */
+    private fun blurColor(colors: DoubleArray, cell: IntArray?, down: IntArray?, into: DoubleArray) {
+        val result = DoubleArray(size)
         for (channel in 0 until 3) {
-            val plane = DoubleArray(width * height) { linear[it * 3 + channel] }
-            val soft = blur(plane, errorKernel, mirror = false)
-            for (i in soft.indices) result[i * 3 + channel] = soft[i]
+            for (i in 0 until size) plane[i] = colors[(cell?.get(i) ?: i) * 3 + channel]
+            errorFilter.apply(plane, result, down)
+            for (i in 0 until size) into[i * 3 + channel] = result[i]
         }
-        return result
     }
-
-    private fun window(plane: DoubleArray) = blur(plane, ssimKernel, mirror = true)
 
     /** A separable filter. Past an edge it reads the edge again, or with [mirror] the image reflected. */
-    private fun blur(plane: DoubleArray, kernel: DoubleArray, mirror: Boolean): DoubleArray {
-        val columns = indices(width, kernel.size / 2, mirror)
-        val rows = indices(height, kernel.size / 2, mirror)
-        val across = DoubleArray(plane.size)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var sum = 0.0
-                for (k in kernel.indices) sum += kernel[k] * plane[y * width + columns[x + k]]
-                across[y * width + x] = sum
+    private inner class Filter(private val kernel: DoubleArray, mirror: Boolean) {
+        private val columns = indices(width, kernel.size / 2, mirror)
+        private val rows = indices(height, kernel.size / 2, mirror)
+        private val padded = DoubleArray(columns.size)
+
+        /** Rows of [from] with the same number in [repeats] are equal, so each is filtered across only once. */
+        fun apply(from: DoubleArray, into: DoubleArray, repeats: IntArray? = null) {
+            for (y in 0 until height) {
+                val start = y * width
+                if (repeats != null && y > 0 && repeats[y] == repeats[y - 1]) {
+                    across.copyInto(across, start, start - width, start)
+                    continue
+                }
+                for (i in padded.indices) padded[i] = from[start + columns[i]]
+                across.fill(0.0, start, start + width)
+                for (k in kernel.indices) {
+                    val weight = kernel[k]
+                    for (x in 0 until width) across[start + x] += weight * padded[x + k]
+                }
+            }
+            for (y in 0 until height) {
+                val start = y * width
+                into.fill(0.0, start, start + width)
+                for (k in kernel.indices) {
+                    val weight = kernel[k]
+                    val row = rows[y + k] * width
+                    for (x in 0 until width) into[start + x] += weight * across[row + x]
+                }
             }
         }
-        val down = DoubleArray(plane.size)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var sum = 0.0
-                for (k in kernel.indices) sum += kernel[k] * across[rows[y + k] * width + x]
-                down[y * width + x] = sum
-            }
-        }
-        return down
     }
 
     private fun indices(size: Int, radius: Int, mirror: Boolean) = IntArray(size + 2 * radius) {

@@ -203,11 +203,12 @@ private fun blockStream(
     algorithm: RasterAlgorithm,
     scan: RasterScan,
     background: Int,
+    scanned: (RasterScan) -> IntArray = { it.apply(layer.pixels, layer.width, layer.height) },
 ): RasterBitWriter? {
     if (!algorithm.supports(scan)) return null
     val container = if (algorithm.scanIndependent) RasterContainer.CompactBlock else RasterContainer.Block
     val w = layer.preamble(container, algorithm.ordinal)
-    val pixels = scan.apply(layer.pixels, layer.width, layer.height)
+    val pixels = scanned(scan)
     val line = scan.lineLength(layer.width, layer.height)
     val written = blocks.write(w, algorithm, pixels, line, background, inheritedBackground = false)
     return w.takeIf { written }
@@ -224,6 +225,10 @@ private class RasterSearch(
     private var best: RasterBitWriter? = null
     private var bestFlags = 0
     private var bestRank = 0
+    private val scanned = arrayOfNulls<IntArray>(RasterScan.entries.size)
+
+    private fun scanned(scan: RasterScan): IntArray = scanned[scan.ordinal]
+        ?: scan.apply(layer.pixels, layer.width, layer.height).also { scanned[scan.ordinal] = it }
 
     private fun stopped(): Boolean = best != null && isCancelled()
 
@@ -270,7 +275,7 @@ private class RasterSearch(
 
     private fun block(algorithm: RasterAlgorithm, scan: RasterScan, background: Int) {
         if (stopped() || (quick && algorithm in NOT_QUICK)) return
-        val w = blockStream(layer, blocks, algorithm, scan, background) ?: return
+        val w = blockStream(layer, blocks, algorithm, scan, background, ::scanned) ?: return
         offer(w, layer.flags(scan, algorithm.readsBackground && background == white), algorithm.rank)
     }
 

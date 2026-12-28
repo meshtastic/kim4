@@ -57,8 +57,7 @@ internal fun linearOfArgb(argb: IntArray): DoubleArray {
 }
 
 /** Oklab of linear sRGB, 3 numbers a pixel in and out (Ottosson's matrices). */
-internal fun oklab(linear: DoubleArray): DoubleArray {
-    val lab = DoubleArray(linear.size)
+internal fun oklab(linear: DoubleArray, lab: DoubleArray = DoubleArray(linear.size)): DoubleArray {
     for (i in linear.indices step 3) {
         val r = linear[i]
         val g = linear[i + 1]

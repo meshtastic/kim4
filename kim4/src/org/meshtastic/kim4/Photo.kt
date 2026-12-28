@@ -286,7 +286,16 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     }
 
     private fun nearest(lab: DoubleArray, centers: DoubleArray) = IntArray(lab.size / 3) { pixel ->
-        (0 until centers.size / 3).minBy { distance(lab, pixel, centers, it) }
+        var best = 0
+        var least = distance(lab, pixel, centers, 0)
+        for (center in 1 until centers.size / 3) {
+            val away = distance(lab, pixel, centers, center)
+            if (away < least) {
+                best = center
+                least = away
+            }
+        }
+        best
     }
 
     /**
@@ -309,7 +318,9 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
                     if (x < width - 1) cost[labels[cell + 1]] -= lambda
                     if (y > 0) cost[labels[cell - width]] -= lambda
                     if (y < height - 1) cost[labels[cell + width]] -= lambda
-                    labels[cell] = cost.indices.minBy { cost[it] }
+                    var best = 0
+                    for (color in 1 until colors) if (cost[color] < cost[best]) best = color
+                    labels[cell] = best
                 }
             }
         }

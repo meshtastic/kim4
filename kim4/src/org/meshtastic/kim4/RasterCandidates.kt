@@ -181,10 +181,16 @@ internal class RasterBlockWriter(private val profile: Profile, private val palet
     }
 
     private fun indices(pixels: IntArray, colors: IntArray): IntArray? {
-        val map = HashMap<Int, Int>()
-        for (i in colors.indices) map[colors[i]] = i
+        var highest = 0
+        for (color in colors) if (color > highest) highest = color
+        val index = IntArray(highest + 1) { -1 }
+        for (i in colors.indices) index[colors[i]] = i
         val result = IntArray(pixels.size)
-        for (i in pixels.indices) result[i] = map[pixels[i]] ?: return null
+        for (i in pixels.indices) {
+            val pixel = pixels[i]
+            if (pixel > highest || index[pixel] < 0) return null
+            result[i] = index[pixel]
+        }
         return result
     }
 
@@ -262,19 +268,34 @@ private inline fun forRuns(values: IntArray, action: (value: Int, start: Int, le
 private const val MIN_MATCH = 3
 private const val MAX_MATCH_CANDIDATES = 48
 
-/** Greedy LZ over palette indices. Level Normal never parses optimally. */
-private fun lz(w: RasterBitWriter, values: IntArray, bits: Int) {
-    val positions = HashMap<Long, ArrayDeque<Int>>()
-    fun key(at: Int): Long =
+/** Where each run of 3 values was last seen, chained back in time. */
+private class LzIndex(private val values: IntArray, private val bits: Int) {
+    // A table for palettes of up to 64 colors, and a map for the rest.
+    private val table = if (bits * MIN_MATCH <= 18) IntArray(1 shl (bits * MIN_MATCH)) { -1 } else null
+    private val map = if (table == null) HashMap<Long, Int>() else null
+    private val previous = IntArray(values.size)
+
+    private fun key(at: Int): Long =
         (values[at].toLong() shl (bits * 2)) or (values[at + 1].toLong() shl bits) or values[at + 2].toLong()
+
+    /** The last place remembered that starts like [at], or -1. */
+    fun latest(at: Int): Int {
+        if (at + MIN_MATCH > values.size) return -1
+        return table?.get(key(at).toInt()) ?: checkNotNull(map)[key(at)] ?: -1
+    }
+
+    fun before(at: Int): Int = previous[at]
 
     fun remember(at: Int) {
         if (at + MIN_MATCH > values.size) return
-        val list = positions.getOrPut(key(at)) { ArrayDeque() }
-        list.addLast(at)
-        if (list.size > MAX_MATCH_CANDIDATES) list.removeFirst()
+        previous[at] = latest(at)
+        if (table != null) table[key(at).toInt()] = at else checkNotNull(map)[key(at)] = at
     }
+}
 
+/** Greedy LZ over palette indices. Level Normal never parses optimally. */
+private fun lz(w: RasterBitWriter, values: IntArray, bits: Int) {
+    val seen = LzIndex(values, bits)
     var literals = 0
     fun flush(end: Int) {
         if (literals == 0) return
@@ -287,9 +308,26 @@ private fun lz(w: RasterBitWriter, values: IntArray, bits: Int) {
 
     var at = 0
     while (at < values.size) {
-        val from = longestMatch(values, at, if (at + MIN_MATCH <= values.size) positions[key(at)] else null)
-        val length = from?.second ?: 0
-        val distance = if (from == null) 0 else at - from.first
+        // The longest of the latest matches, and of the longest the nearest.
+        var from = 0
+        var length = 0
+        var candidate = seen.latest(at)
+        var tried = 0
+        // Nothing older can be longer once a match reaches the end.
+        while (candidate >= 0 && tried < MAX_MATCH_CANDIDATES && at + length < values.size) {
+            // Not longer than the best so far: told by one pixel, without walking the match.
+            if (length == 0 || values[candidate + length] == values[at + length]) {
+                var matched = MIN_MATCH
+                while (at + matched < values.size && values[candidate + matched] == values[at + matched]) matched++
+                if (matched > length) {
+                    from = candidate
+                    length = matched
+                }
+            }
+            candidate = seen.before(candidate)
+            tried++
+        }
+        val distance = at - from
         val remaining = values.size - at
         val match =
             length >= MIN_MATCH &&
@@ -300,33 +338,15 @@ private fun lz(w: RasterBitWriter, values: IntArray, bits: Int) {
             w.bits(1, 1)
             w.range(distance - 1, at - 1)
             w.range(length - MIN_MATCH, remaining - MIN_MATCH)
-            for (i in at until at + length) remember(i)
+            for (i in at until at + length) seen.remember(i)
             at += length
         } else {
             literals++
-            remember(at)
+            seen.remember(at)
             at++
         }
     }
     flush(at)
-}
-
-/** Where the longest match for [at] among [candidates] starts and how long it is; of the longest, the nearest. */
-private fun longestMatch(values: IntArray, at: Int, candidates: ArrayDeque<Int>?): Pair<Int, Int>? {
-    var best: Pair<Int, Int>? = null
-    var next = (candidates?.size ?: 0) - 1
-    // Nothing older can be longer once a match reaches the end.
-    while (next >= 0 && at + (best?.second ?: 0) < values.size) {
-        val from = checkNotNull(candidates)[next--]
-        val length = best?.second ?: 0
-        // Not longer than the best so far: told by one pixel, without walking the match.
-        if (length == 0 || values[from + length] == values[at + length]) {
-            var matched = MIN_MATCH
-            while (at + matched < values.size && values[from + matched] == values[at + matched]) matched++
-            if (matched > length) best = from to matched
-        }
-    }
-    return best
 }
 
 private fun quadtree(
@@ -377,18 +397,19 @@ private fun rowRepeat(w: RasterBitWriter, values: IntArray, line: Int, bits: Int
 
 /** The lengths of the runs of equal bits in one plane. */
 private fun planeRuns(values: IntArray, plane: Int): IntArray {
-    val runs = mutableListOf<Int>()
+    val runs = IntArray(values.size)
+    var count = 0
     var length = 1
     for (i in 1 until values.size) {
         if ((values[i] xor values[i - 1]) shr plane and 1 == 0) {
             length++
         } else {
-            runs += length
+            runs[count++] = length
             length = 1
         }
     }
-    runs += length
-    return runs.toIntArray()
+    runs[count++] = length
+    return runs.copyOf(count)
 }
 
 private fun runBits(runs: IntArray, count: Int): Int {
@@ -455,13 +476,21 @@ private fun writePositions(w: RasterBitWriter, positions: IntArray, count: Int) 
     }
 }
 
+/** Where [plane] of [values] holds [bit]. */
+private fun positions(values: IntArray, plane: Int, bit: Int): IntArray {
+    val found = IntArray(values.size)
+    var count = 0
+    for (i in values.indices) if (values[i] shr plane and 1 == bit) found[count++] = i
+    return found.copyOf(count)
+}
+
 /** The shortest of the forms of one plane; the order of the comparisons breaks a tie. */
 private fun adaptivePlane(w: RasterBitWriter, values: IntArray, plane: Int) {
     val count = values.size
     val runs = planeRuns(values, plane)
     val start = values[0] shr plane and 1
-    val ones = values.indices.filter { values[it] shr plane and 1 == 1 }.toIntArray()
-    val zeros = values.indices.filter { values[it] shr plane and 1 == 0 }.toIntArray()
+    val ones = positions(values, plane, 1)
+    val zeros = positions(values, plane, 0)
     val constant = ones.isEmpty() || zeros.isEmpty()
     val raw = 1 + count
     val long = 3 + runBits(runs, count)
