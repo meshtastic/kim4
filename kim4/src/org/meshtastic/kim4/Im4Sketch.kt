@@ -264,7 +264,8 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
 
     /**
      * Text in a box [boxWidth] wide with its top left corner at ([x], [y]). [boxArgb] fills the box behind the lines.
-     * [align] says which edge of the box each line sits against.
+     * [align] says which edge of the box each line sits against. Give the box about the width of the text: one wider
+     * than the sketch makes the text smaller.
      *
      * @throws IllegalArgumentException when [fontSize] is not over 0.
      */
