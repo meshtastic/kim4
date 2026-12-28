@@ -130,7 +130,7 @@ public final class org/meshtastic/kim4/Im4FontFamily : java/lang/Enum {
 }
 
 public final class org/meshtastic/kim4/Im4Look : java/lang/Enum {
-	public static final field Auto Lorg/meshtastic/kim4/Im4Look;
+	public static final field Automatic Lorg/meshtastic/kim4/Im4Look;
 	public static final field BlackAndWhite Lorg/meshtastic/kim4/Im4Look;
 	public static final field Dithered Lorg/meshtastic/kim4/Im4Look;
 	public static final field Graphic Lorg/meshtastic/kim4/Im4Look;
@@ -162,6 +162,17 @@ public abstract interface class org/meshtastic/kim4/Im4PathSink {
 	public abstract fun lineTo (FF)V
 	public abstract fun moveTo (FF)V
 	public abstract fun quadTo (FFFF)V
+}
+
+public final class org/meshtastic/kim4/Im4Photo {
+	public static final field Companion Lorg/meshtastic/kim4/Im4Photo$Companion;
+	public fun <init> ([III)V
+	public final fun getHeight ()I
+	public final fun getWidth ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/kim4/Im4Photo$Companion {
 }
 
 public final class org/meshtastic/kim4/Im4Raster : org/meshtastic/kim4/Im4Figure {
@@ -233,7 +244,7 @@ public final class org/meshtastic/kim4/Im4SketchBuilder {
 	public final fun endStroke ()V
 	public final fun getElementCount ()I
 	public final fun line (FFFFIF)V
-	public final fun photo ([III)V
+	public final fun photo (Lorg/meshtastic/kim4/Im4Photo;)V
 	public final fun photoAdjust (FFF)V
 	public final fun photoCrop (FFFF)V
 	public final fun rectangle (FFFFIIF)V
