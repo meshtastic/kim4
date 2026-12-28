@@ -79,6 +79,7 @@ internal class Fitter(
     private var changed = false
     private var closest: Im4Encoding? = null
     private var published = emptyList<Im4Encoding>()
+    private val texts = mutableMapOf<String, BooleanArray>()
 
     private val steps =
         iterator {
@@ -123,7 +124,9 @@ internal class Fitter(
     ): Im4Encoding? {
         val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
         val bytes =
-            raw.encode { encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, isCancelled = { cancelled }) }
+            raw.encode(texts) {
+                encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, { cancelled }, it.transparent)
+            }
         val fits = bytes.size <= options.maxBytes
         val smallest = closest
         if (!fits && smallest != null && smallest.byteCount <= bytes.size) return null

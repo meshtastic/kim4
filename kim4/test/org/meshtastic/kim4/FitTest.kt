@@ -33,9 +33,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** False while the document and raster encoders are stubs. */
-private const val ENCODERS_MERGED = false
-
 private const val CASES = 300
 
 class FitTest {
@@ -124,7 +121,6 @@ class FitTest {
 
     @Test
     fun anEncodingNeverPassesItsBudget() {
-        if (!ENCODERS_MERGED) return
         for (seed in 0 until CASES) {
             val case = case(seed)
             for (budget in budgets) {
@@ -149,7 +145,6 @@ class FitTest {
 
     @Test
     fun whatIsEncodedDecodesToTheSketch() {
-        if (!ENCODERS_MERGED) return
         for (seed in 0 until CASES) {
             val case = case(seed)
             val sketch = case.sketch
@@ -170,7 +165,6 @@ class FitTest {
 
     @Test
     fun resultsOnlyGetBetter() {
-        if (!ENCODERS_MERGED) return
         for (seed in 0 until 4) {
             val sketch = photoSketch(picture(seed, 96), 96)
             val options = Im4EncodeOptionsBuilder(if (seed % 2 == 0) 163 else 217).build()
@@ -212,7 +206,6 @@ class FitTest {
 
     @Test
     fun moreBytesNeverGiveFewerCells() {
-        if (!ENCODERS_MERGED) return
         val only = listOf(Candidate(8, 0.006))
         var smaller = 0
         var larger = 0
@@ -261,7 +254,6 @@ class FitTest {
 
     @Test
     fun aSignKeepsATwoColorAlternative() {
-        if (!ENCODERS_MERGED) return
         val result = assertIs<Im4EncodeResult.Encoded>(Im4Encoder.fit(photoSketch(sign(), 256), 217))
         val winner = result.encoding
 
@@ -301,7 +293,6 @@ class FitTest {
 
     @Test
     fun aDrawingGivesUpDetailBeforeItFails() {
-        if (!ENCODERS_MERGED) return
         val sketch = scribble()
         val finest = sketch.toDocument(gridFor(96, 320f, 320f, 0.5), null, overBase = false)
         assertTrue(finest.encode { error("A drawing has no raster") }.size > 600)
@@ -317,7 +308,6 @@ class FitTest {
 
     @Test
     fun aCancelledSessionKeepsItsResult() {
-        if (!ENCODERS_MERGED) return
         val session = Im4Encoder.start(photoSketch(picture(1, 48), 48), Im4EncodeOptionsBuilder(217).build())
         while (!session.advance()) assertFalse(session.isFinished)
         val result = session.result
