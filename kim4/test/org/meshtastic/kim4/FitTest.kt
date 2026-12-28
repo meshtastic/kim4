@@ -285,6 +285,33 @@ class FitTest {
         assertTrue(at225.encoding.document.width >= coarser)
     }
 
+    @Test
+    fun aThinLineDrawingInAutomaticKeepsBlack() {
+        // Lines 2 pixels wide, under half a cell of any size the drawing fits at.
+        val argb = IntArray(256 * 256) {
+            val x = it % 256
+            val y = it / 256
+            val frame = (x in 40..41 || x in 214..215) && y in 40..215 || (y in 40..41 || y in 214..215) && x in 40..215
+            val diagonal = x in 40..215 && y - x in 0..1
+            if (frame || diagonal) 0xff000000.toInt() else -1
+        }
+
+        val result = Im4Encoder.fit(photoSketch(argb, 256, 256), 217)
+        val encoding = assertIs<Im4EncodeResult.Encoded>(result).encoding
+
+        assertEquals(Im4Look.LineArt, encoding.look)
+        val raster = encoding.document.figures.filterIsInstance<Im4Raster>().single()
+        val drawn = raster.toArgbArray()
+        assertEquals(setOf(0xff000000.toInt(), -1), drawn.toSet())
+
+        fun cell(pixel: Int) = pixel * raster.width / 256
+        fun isBlack(x: Int, y: Int) = drawn[y * raster.width + x] == 0xff000000.toInt()
+        // The top edge is unbroken.
+        for (x in cell(48)..cell(207)) {
+            assertTrue((cell(40)..cell(41)).any { isBlack(x, it) }, "column $x of $encoding")
+        }
+    }
+
     @OptIn(ExperimentalIm4Api::class)
     @Test
     fun aBaseLeavesTheBackgroundOpen() {

@@ -185,7 +185,7 @@ internal class Fitter(
 
     private suspend fun SequenceScope<Unit>.photo(photo: SketchPhoto) {
         val reference = gridFor(REFERENCE_SIDE, sketch.width, sketch.height, PHOTO_EPSILON)
-        val search = PhotoSearch(PhotoSource(photo, sketch.backgroundArgb, reference))
+        val search = PhotoSearch(PhotoSource(photo, sketch.backgroundArgb, reference), reference)
         with(search) {
             quick()
             isSearched = true
@@ -194,10 +194,11 @@ internal class Fitter(
         isRefined = true
     }
 
-    private inner class PhotoSearch(private val source: PhotoSource) {
+    private inner class PhotoSearch(private val source: PhotoSource, private val reference: Grid) {
         private val look =
             when {
                 options.look != Im4Look.Auto -> options.look
+                source.isBitonal(reference.width, reference.height) -> Im4Look.LineArt
                 source.isGraphic(grid(DETECT_SIDE).width, grid(DETECT_SIDE).height) -> Im4Look.Graphic
                 else -> Im4Look.Photo
             }

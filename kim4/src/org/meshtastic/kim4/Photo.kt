@@ -19,6 +19,7 @@
 
 package org.meshtastic.kim4
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -31,6 +32,15 @@ private const val LINE_ART_CONTRAST = 0.5
 private const val MAX_COLORS = 16
 private const val GRAPHIC_COLORS = 8
 private const val GRAPHIC_COVER = 0.99
+private const val BITONAL_CONTRAST = 0.6
+private const val BITONAL_RADIUS = 0.1
+private const val BITONAL_COVER = 0.9
+private const val BITONAL_SAMPLE = 7
+
+/** Dark ink under this share of line art is thin lines, which keep a cell from [INK_COVER] of it on. */
+private const val THIN_INK = 0.2
+private const val INK_COVER = 0.3
+
 private const val BLACK = 0x000
 private const val WHITE = 0xfff
 
@@ -77,7 +87,7 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
             if (look == Im4Look.Dithered) {
                 dither(linear, width, palette, paletteLab)
             } else {
-                smoothedLabels(oklab(linear), width, paletteLab, lambda)
+                thinInkLabels(linear, palette, look) ?: smoothedLabels(oklab(linear), width, paletteLab, lambda)
             }
         val entries = IntArray(labels.size) { palette[labels[it]] }
         val used = entries.toSet().size.coerceIn(2, MAX_COLORS)
@@ -92,6 +102,36 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     fun isGraphic(width: Int, height: Int): Boolean {
         val counts = counts(entries(image(width, height)))
         return counts.values.sortedDescending().take(GRAPHIC_COLORS).sum() >= GRAPHIC_COVER * width * height
+    }
+
+    /** Whether the photo is close to two colors far apart in lightness, as drawings, documents and codes are. */
+    fun isBitonal(width: Int, height: Int): Boolean {
+        val lab = oklab(image(width, height))
+        val sample = DoubleArray((width * height + BITONAL_SAMPLE - 1) / BITONAL_SAMPLE * 3) {
+            lab[it / 3 * BITONAL_SAMPLE * 3 + it % 3]
+        }
+        val centers = medianCut(sample, 2)
+        if (centers.size < 6) return false
+        val labels = kmeans(lab, centers)
+        if (abs(centers[0] - centers[3]) < BITONAL_CONTRAST) return false
+        val close = labels.indices.count { distance(lab, it, centers, labels[it]) < BITONAL_RADIUS * BITONAL_RADIUS }
+        return close >= BITONAL_COVER * labels.size
+    }
+
+    /**
+     * The labels of line art with a little dark ink, or null for anything else. The nearest color would ask a cell to
+     * be nearly all ink, which loses a line thinner than a cell. [palette] has the ink first.
+     */
+    private fun thinInkLabels(linear: DoubleArray, palette: IntArray, look: Im4Look): IntArray? {
+        if (look != Im4Look.LineArt || palette.size != 2) return null
+        fun luminance(rgb: DoubleArray, at: Int) = 0.2126 * rgb[at] + 0.7152 * rgb[at + 1] + 0.0722 * rgb[at + 2]
+        val ink = luminance(linearOf4096(palette[0]), 0)
+        val ground = luminance(linearOf4096(palette[1]), 0)
+        val cover = DoubleArray(linear.size / 3) {
+            ((ground - luminance(linear, it * 3)) / (ground - ink)).coerceIn(0.0, 1.0)
+        }
+        if (cover.average() >= THIN_INK) return null
+        return IntArray(cover.size) { if (cover[it] >= INK_COVER) 0 else 1 }
     }
 
     /** The adjusted crop averaged down to [width] x [height] in linear light, 3 numbers a pixel. */
@@ -201,7 +241,8 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         Im4Look.Graphic ->
             counts(entries(linear)).entries.sortedByDescending { it.value }.take(colors).map { it.key }.toIntArray()
 
-        Im4Look.LineArt -> lineArtPalette(entries(linear))
+        // The photo's own colors: cells of a thin line are never as dark as the line.
+        Im4Look.LineArt -> lineArtPalette(entries(image(reference.width, reference.height)))
 
         else -> quantize(linear, colors)
     }
@@ -223,17 +264,23 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     private fun quantize(linear: DoubleArray, colors: Int): IntArray {
         val lab = oklab(linear)
         val centers = medianCut(lab, colors)
+        val labels = kmeans(lab, centers)
+        return means(linear, labels, centers.size / 3)
+            .filterNotNull()
+            .map { entry4096(it[0], it[1], it[2]) }
+            .distinct()
+            .toIntArray()
+    }
+
+    /** Moves [centers] by k-means passes over [lab] and returns each pixel's nearest. */
+    private fun kmeans(lab: DoubleArray, centers: DoubleArray): IntArray {
         var labels = nearest(lab, centers)
         repeat(KMEANS_PASSES) {
             val means = means(lab, labels, centers.size / 3)
             for (i in centers.indices) means[i / 3]?.let { centers[i] = it[i % 3] }
             labels = nearest(lab, centers)
         }
-        return means(linear, labels, centers.size / 3)
-            .filterNotNull()
-            .map { entry4096(it[0], it[1], it[2]) }
-            .distinct()
-            .toIntArray()
+        return labels
     }
 
     /** The mean of the pixels of each label, or null for a label without any. */
