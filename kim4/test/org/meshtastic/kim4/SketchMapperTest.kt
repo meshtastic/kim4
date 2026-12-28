@@ -156,6 +156,31 @@ class SketchMapperTest {
     }
 
     @Test
+    fun aCaptionInABoxWiderThanTheSketchKeepsItsPlace() {
+        val text = "On my way"
+        fun measure(size: Float) = { line: String -> line.length * size * 0.55f }
+        // The line is wider than the 320 sketch, and fits the box.
+        val fontSize = 75f
+        val box = 400f
+        for ((align, share) in listOf(Im4Align.Left to 0f, Im4Align.Center to 0.5f, Im4Align.Right to 1f)) {
+            val anchor = 320 * share
+            val sketch =
+                Im4SketchBuilder(320f, 320f).apply {
+                    text(text, anchor - share * box, 100f, fontSize, BLACK, 0, box, align)
+                }.build()
+            for (side in 12..256) {
+                val figure = sketch.toDocument(gridFor(side, 320f, 320f, 0.75), null, false).figures.single()
+                val label = figure as RawFigure.Text
+                val width = checkNotNull(label.width)
+                val at = "$align, $side cells: ${label.origin.x}, $width, ${label.fontSize}"
+
+                assertEquals(1, wrapText(text, width.toFloat(), measure(label.fontSize.toFloat())).size, at)
+                assertTrue(abs(label.origin.x + share * width - anchor * side / 320) <= 1, at)
+            }
+        }
+    }
+
+    @Test
     fun aCaptionWithoutABoxStaysOnOneLine() {
         val text = "On my way"
         fun measure(size: Float) = { line: String -> line.length * size * 0.55f }

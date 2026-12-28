@@ -257,18 +257,20 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         var size = length(label.fontSize)
         while (true) {
             // As many cells for each cell of font as in the sketch, or more, so that no line breaks sooner.
-            val width = ceil(wide * size / label.fontSize).toInt()
+            val needed = ceil(wide * size / label.fontSize).toInt()
+            // Cut to the image before the box is placed, so that it stays around its anchor.
+            val width = if (label.boxWidth == null) needed else needed.coerceIn(1, grid.width)
             val left = if (share == 0f) label.origin.x * scaleX else anchor - share * width + 0.5f
             val origin = cell(left, label.origin.y * scaleY)
             val room = if (label.boxWidth == null) grid.width - origin.x else grid.width
             // A smaller font where the box would be cut to the image, or reach past an edge that it was inside.
-            val cut = wide <= sketch.width && width > room
+            val cut = needed > room
             val past = inside && (origin.x < 0 || origin.x + width > grid.width)
             if (size == 1 || !(cut || past)) {
                 return RawFigure.Text(
                     RawStyle(box, glyphs, 1),
                     origin,
-                    label.boxWidth?.let { width.coerceIn(1, grid.width) },
+                    label.boxWidth?.let { width },
                     size,
                     label.align,
                     label.text,
