@@ -37,7 +37,7 @@ plugins:
     enabled: true
     ktrs: true
     licenseHeader: ../config/license-header.txt
-    excludes: [Im4Tables.kt, ReferenceFixtures.kt]
+    excludes: [Im4Tables.kt, ReferenceFixtures.kt, EncoderFixtures.kt, RasterFixtures.kt]
 
 settings:
   kotlin:
