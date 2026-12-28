@@ -295,7 +295,8 @@ class FitTest {
         val argb = IntArray(256 * 256) {
             val x = it % 256
             val y = it / 256
-            val frame = (x in 40..41 || x in 214..215) && y in 40..215 || (y in 40..41 || y in 214..215) && x in 40..215
+            val frame =
+                ((x in 40..41 || x in 214..215) && y in 40..215) || ((y in 40..41 || y in 214..215) && x in 40..215)
             val diagonal = x in 40..215 && y - x in 0..1
             if (frame || diagonal) 0xff000000.toInt() else -1
         }

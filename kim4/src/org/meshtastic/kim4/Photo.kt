@@ -151,7 +151,11 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         val down = photo.bottom.toDouble() - photo.top
         // Never under the reference size where the crop has that much, however long and thin it is.
         val scale =
-            maxOf(BASE_SIDE / maxOf(across, down), minOf(1.0, reference.width / across), minOf(1.0, reference.height / down))
+            maxOf(
+                BASE_SIDE / maxOf(across, down),
+                minOf(1.0, reference.width / across),
+                minOf(1.0, reference.height / down),
+            )
         if (scale >= 1) {
             null
         } else {
