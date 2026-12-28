@@ -123,7 +123,7 @@ internal class Fitter(
     ): Im4Encoding? {
         val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
         val bytes =
-            raw.encode { encodeRaster(it.width, it.height, it.pixels, raw.profile, quick) { cancelled } }
+            raw.encode { encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, isCancelled = { cancelled }) }
         val fits = bytes.size <= options.maxBytes
         val smallest = closest
         if (!fits && smallest != null && smallest.byteCount <= bytes.size) return null
