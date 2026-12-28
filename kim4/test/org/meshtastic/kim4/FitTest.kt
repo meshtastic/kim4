@@ -285,6 +285,28 @@ class FitTest {
         assertTrue(at225.encoding.document.width >= coarser)
     }
 
+    @OptIn(ExperimentalIm4Api::class)
+    @Test
+    fun aBaseLeavesTheBackgroundOpen() {
+        val received =
+            Im4SketchBuilder(320f, 240f).apply { rectangle(20f, 20f, 300f, 220f, -16777216, 0, 8f) }.build()
+        val bytes = received.toDocument(Grid(32, 24, 0.5), null, overBase = false).encode { error("No raster") }
+        val base = assertIs<Im4Result.Decoded>(Im4.decode(bytes)).document
+        // Another shape than the base's, and a background of its own, neither of which may show.
+        val sketch =
+            Im4SketchBuilder(320f, 320f).apply {
+                background(-65536)
+                line(40f, 40f, 280f, 280f, -16776961, 8f)
+            }.build()
+
+        val options = Im4EncodeOptionsBuilder(217).apply { base(base) }.build()
+        val encoding = assertIs<Im4EncodeResult.Encoded>(Im4Encoder.fit(sketch, options)).encoding
+
+        assertEquals(32 to 24, encoding.document.width to encoding.document.height)
+        assertEquals(0, encoding.document.backgroundArgb)
+        assertEquals(base.baseId, encoding.baseId)
+    }
+
     @Test
     fun aCancelledSessionKeepsItsResult() {
         val session = Im4Encoder.start(photoSketch(picture(1, 48), 48, 48), Im4EncodeOptionsBuilder(217).build())
