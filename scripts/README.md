@@ -36,6 +36,8 @@ Set `DART` when `dart` is not on the `PATH`.
 
 `check_encoder_with_dart.sh <im4 checkout>` has Dart decode what kim4's encoder writes for seeded sketches and
 compares the results. CI has no Dart, so run it by hand before a release.
+A count and a first seed may follow the checkout. [`docs/encoder-quality.md`](../docs/encoder-quality.md)
+has how to look at what the fit makes of photos.
 
 The generators in im4 use fixed random seeds, so the same commit gives the same files. Following a newer im4
 is a deliberate change: update the commit above and commit the regenerated files with it.
