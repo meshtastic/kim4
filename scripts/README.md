@@ -1,7 +1,7 @@
 # Scripts
 
-`gen_tables.py` and `gen_fixtures.py` carry [jp-bennett/im4](https://github.com/jp-bennett/im4) over to
-Kotlin. Both generated files come from commit
+The generators here carry [jp-bennett/im4](https://github.com/jp-bennett/im4) over to
+Kotlin. Every generated file comes from commit
 [`968f500e`](https://github.com/jamesarich/im4/commit/968f500e20b3ea97fd5b9ccccbd0a31bc387a7a9), on a
 fork: im4 `b5db0f5` plus the format's limits, which are proposed in
 [im4#4](https://github.com/jp-bennett/im4/pull/4). Move the pin to im4 itself once that merges.
@@ -10,6 +10,8 @@ fork: im4 `b5db0f5` plus the format's limits, which are proposed in
 | --- | --- |
 | `gen_tables.py <im4 checkout>` | `Im4Tables.kt`: palettes and text models, from the C++ decoder's tables |
 | `gen_fixtures.py <commit> <corpus dir>...` | `ReferenceFixtures.kt`: inputs, and what im4's Dart decoder makes of them |
+| `gen_encoder_fixtures.py <im4 checkout>` | `EncoderFixtures.kt`: documents and texts as im4's Dart encoder writes them |
+| `gen_raster_fixtures.py <im4 checkout>` | `RasterFixtures.kt`: raster documents as im4's Dart encoder writes them |
 
 ## Regenerating
 
@@ -28,6 +30,12 @@ scripts/gen_tables.py ../im4
 scripts/gen_fixtures.py "$(git -C ../im4 rev-parse HEAD)" \
     ../im4/build/corpus/{main,raster_extra,text_extra,limits}
 ```
+
+The encoder fixtures come from `dart/encoder_fixtures.dart`, run against the checkout after `dart pub get`.
+Set `DART` when `dart` is not on the `PATH`.
+
+`check_encoder_with_dart.sh <im4 checkout>` has Dart decode what kim4's encoder writes for seeded sketches and
+compares the results. CI has no Dart, so run it by hand before a release.
 
 The generators in im4 use fixed random seeds, so the same commit gives the same files. Following a newer im4
 is a deliberate change: update the commit above and commit the regenerated files with it.

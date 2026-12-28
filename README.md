@@ -6,8 +6,8 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blue.svg?logo=kotlin)](https://kotlinlang.org)
 
-Decoder for [im4](https://github.com/jp-bennett/im4), the Meshtastic format for a
-small vector and raster image in one packet, in pure Kotlin Multiplatform. It runs
+Encoder and decoder for [im4](https://github.com/jp-bennett/im4), the Meshtastic format
+for a small vector and raster image in one packet, in pure Kotlin Multiplatform. It runs
 on Android, Apple platforms, the JVM, Linux, Windows, JS and Wasm, with zero
 runtime dependencies.
 
@@ -19,11 +19,53 @@ when (val result = Im4.decode(packet)) {
 }
 ```
 
-kim4 turns a packet into something your canvas can draw directly. It doesn't encode,
-and it doesn't draw, so it needs no graphics library.
+kim4 turns a drawing or a photo into a packet, and a packet into something your canvas
+can draw directly. It doesn't draw, so it needs no graphics library.
 
 The im4 format is still a draft, so a kim4 release follows the im4 commit named in
 [`scripts/README.md`](scripts/README.md).
+
+## Make one
+
+Describe what the user made in an `Im4Sketch`, in the units of your canvas, and give the
+encoder the most bytes it may use. It picks the number of cells and, for a photo, the
+colors.
+
+```kotlin
+val sketch = im4Sketch(canvas.width, canvas.height) {
+    photo(pixels, bitmap.width, bitmap.height)
+    photoCrop(120f, 0f, 1320f, 900f)
+    arrow(40f, 200f, 180f, 90f, 0xFFDD2222.toInt(), 6f)
+    text("On my way", 16f, 260f, 28f, 0xFFFFFFFF.toInt())
+}
+val options = Im4EncodeOptionsBuilder(maxBytes = 163).apply { look(Im4Look.Auto) }.build()
+val session = Im4Encoder.start(sketch, options)
+while (!session.isFinished && isActive) {
+    if (session.advance()) publish(session.result, session.isRefined)
+    yield()
+}
+```
+
+```swift
+let options = Im4EncodeOptionsBuilder(maxBytes: 163)
+let session = Im4Encoder.shared.start(sketch: builder.build(), options: options.build())
+while !session.isFinished && !Task.isCancelled {
+    if session.advance() { await publish(session.result, refined: session.isRefined) }
+}
+```
+
+A session is plain code with no threads of its own, so run it off the main thread. Each
+`advance` is at most one attempt: the first result comes soon and later ones are better.
+Read `isRefined` after the loop too, since the last step can set it without changing the
+result. To abandon an encode, stop calling `advance`. `Im4Encoder.fit` runs one to the end.
+
+The result is `Encoded`, with the encoding to send and alternatives that look different, or
+`TooBig`. An encoding's `document` is what the receiver draws, so use it as the preview, and
+`toByteArray()` (`toData()` in Swift) is the `im4` field of the message.
+
+A packet holds less than the field's 230 bytes, and how much less depends on how it travels.
+`Im4PacketBudget.maxIm4Bytes` gives the figure. It needs `@OptIn(ExperimentalIm4Api::class)`,
+like the other parts that follow protobufs that aren't final.
 
 ## Draw it
 
@@ -145,6 +187,9 @@ test sources, so CI runs them on `jvm`, `js`, `wasmJs`, `linuxX64`, `macosArm64`
 Mac Catalyst and visionOS binaries. The other targets are compiled but not run. `scripts/` regenerates the
 inputs from a pinned im4 commit.
 
+The encoder is held to im4's Dart encoder the same way: documents and texts must come out
+byte for byte.
+
 ## Targets
 
 `jvm` · `js` · `wasmJs` · `wasmWasi` · `iosArm64` · `iosSimulatorArm64` ·
@@ -154,6 +199,6 @@ inputs from a pinned im4 commit.
 
 ## License
 
-GPL-3.0-or-later. The decoder and its tables are ported from
+GPL-3.0-or-later. The encoder, the decoder and their tables are ported from
 [jp-bennett/im4](https://github.com/jp-bennett/im4), Copyright (c) 2025 zjs81 and
 (c) 2026 Jonathan Bennett, under the MIT license in [LICENSE-im4](LICENSE-im4).

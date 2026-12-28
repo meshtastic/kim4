@@ -47,6 +47,17 @@ class Im4AppleTest {
         assertIs<Im4Result.Invalid>(Im4.decode(NSData()))
     }
 
+    @Test
+    fun aPhotoFromDataKeepsItsChannels() {
+        // Opaque red, then half transparent blue with its color premultiplied, each as blue, green, red, alpha.
+        val bytes = "0000ffff80000080".hexToByteArray()
+        val data = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.convert()) }
+
+        val sketch = Im4SketchBuilder(2f, 1f).apply { photo(data, 2, 1) }.build()
+
+        assertContentEquals(intArrayOf(0xffff0000.toInt(), 0x800000ff.toInt()), sketch.photo?.argb)
+    }
+
     /** Core Graphics reads each pixel as blue, green, red, alpha. */
     @Test
     fun givesPixelsInTheOrderCoreGraphicsReads() {

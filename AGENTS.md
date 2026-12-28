@@ -13,9 +13,9 @@ imports this file and `GEMINI.md` points here.
 
 ## What this is
 
-kim4 decodes im4, the Meshtastic format for a small vector and raster image in one
+kim4 encodes and decodes im4, the Meshtastic format for a small vector and raster image in one
 packet, in pure Kotlin Multiplatform with **zero runtime dependencies**. The format
-and its reference decoders (Dart and C++) are in
+and its reference implementations (Dart, and a C++ decoder) are in
 [jp-bennett/im4](https://github.com/jp-bennett/im4). A change to the format starts
 there.
 
@@ -29,10 +29,15 @@ there.
   `RawDocument.kt` model, over the bit readers in `Im4Bits.kt`. Then
   `DocumentResolver.kt` and `Outline.kt` turn that into colors and outlines ready
   to draw. `Im4Tables.kt` is **generated**.
-- `kim4/src@apple/` adds `Im4.decode(NSData)` and `Im4Raster.argbData()`, for Swift's `Data`.
+  Encoding goes the other way. `Im4Sketch.kt`, `Im4Encoder.kt` and `Im4PacketBudget.kt`
+  are its public API. `SketchMapper.kt` turns a sketch into the `RawDocument` model,
+  `Fitter.kt` searches for the size and colors that fit, and `DocumentEncoder.kt` and
+  `TextEncoder.kt` write the bytes, over `BitWriter.kt`.
+- `kim4/src@apple/` adds the functions that take and give Swift's `Data`.
 - `samples/im4-png/` draws a packet to a PNG through the public API. Not published.
 - `kim4/test/` runs im4's reference corpora. `ReferenceFixtures.kt` is
-  **generated**, and `ReferenceCorpusTest.kt` reads it.
+  **generated**, and `ReferenceCorpusTest.kt` reads it. `EncoderFixtures.kt` is
+  **generated** too, and `DocumentEncoderReferenceTest.kt` reads it.
 - `kim4/test@jvm/` holds `Im4Dump.kt`, a command line tool for comparing with im4's
   C++ decoder (see `scripts/README.md`).
 - `scripts/` holds the generators, pinned to one im4 commit, and the Swift package
@@ -57,6 +62,10 @@ a single module, with no BOM.
 - **im4 is the reference.** kim4 accepts and rejects exactly what im4's own decoders
   do, down to their quirks. When the two differ, kim4 is wrong, or im4 has a bug to
   report there. Never fix one side only.
+- **The document, text and thorough raster encoders write what Dart writes, byte for
+  byte.** Candidates are tried in Dart's order and the first shortest wins.
+- **The quick raster encoder is the thorough one with switches.** It has no Dart twin,
+  so it is checked by decoding.
 - **`Im4.decode` never throws on bad input.** It reads packets from strangers.
   Internal code fails with `invalid()` or `unsupported()`, which `decode` turns into
   a result.
@@ -72,8 +81,8 @@ a single module, with no BOM.
   runtime dependency. `src@apple` holds only the `NSData` functions, which need
   Foundation, so an iOS binary still runs unchanged as Mac Catalyst and visionOS
   once `scripts/apple-retag.sh` rewrites its platform.
-- **Generated files are generated.** Never hand-edit `Im4Tables.kt` or
-  `ReferenceFixtures.kt`. Regenerate both from the im4 commit named in
+- **Generated files are generated.** Never hand-edit `Im4Tables.kt` or a
+  `*Fixtures.kt`. Regenerate them from the im4 commit named in
   `scripts/README.md`. Following a newer im4 bumps that commit, in its own commit
   with the regenerated files.
 - **The corpus runs on every target the Toolchain can run.** Fixtures are embedded as
