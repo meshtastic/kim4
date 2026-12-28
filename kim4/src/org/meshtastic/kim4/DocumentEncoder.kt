@@ -25,7 +25,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private const val OP_END = 0
 private const val OP_SET_FILL = 1
 private const val OP_SET_STROKE = 2
 private const val OP_SET_STROKE_WIDTH = 3
@@ -135,9 +134,7 @@ private class Encoder(
                 is RawFigure.Styled -> index += styled(out, pen, figure, index)
             }
         }
-        // END is written only where it fits in the byte of the last command; otherwise the end of the bytes implies it.
-        val used = out.length and 7
-        if (used != 0 && used <= 8 - OP_BITS) out.bits(OP_END, OP_BITS)
+        // END is four zero bits, so the padding of the last byte writes it wherever it fits in that byte.
         return out.toByteArray()
     }
 
