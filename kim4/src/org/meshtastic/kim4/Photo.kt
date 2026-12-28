@@ -22,7 +22,6 @@ package org.meshtastic.kim4
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private const val MID_GRAY = 0.18
@@ -42,8 +41,6 @@ private const val BITONAL_SAMPLE = 7
 private const val THIN_INK = 0.2
 private const val INK_COVER = 0.3
 
-/** A larger crop is first reduced to about this on its long side. */
-private const val BASE_SIDE = 512
 private const val BLACK = 0x000
 private const val WHITE = 0xfff
 
@@ -151,77 +148,36 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     private fun image(width: Int, height: Int): DoubleArray =
         images.getOrPut(width to height) { adjust(resample(width, height)) }
 
-    /** The crop in linear light, reduced once, or null when it is small enough to resample from as it is. */
-    private val reduced: Linear? by lazy {
-        val across = right - left
-        val down = bottom - top
-        // Never under the reference size where the crop has that much, however long and thin it is.
-        val scale =
-            maxOf(
-                BASE_SIDE / maxOf(across, down),
-                minOf(1.0, reference.width / across),
-                minOf(1.0, reference.height / down),
-            )
-        if (scale >= 1) {
-            null
-        } else {
-            val width = (across * scale).roundToInt().coerceAtLeast(1)
-            val height = (down * scale).roundToInt().coerceAtLeast(1)
-            Linear(width, height, resampleSource(width, height))
-        }
-    }
-
-    private class Linear(val width: Int, val height: Int, val pixels: DoubleArray)
-
     private fun resample(width: Int, height: Int): DoubleArray {
-        val from = reduced ?: return resampleSource(width, height)
-        val columns = spans(0.0, from.width.toDouble(), width, from.width)
-        val rows = spans(0.0, from.height.toDouble(), height, from.height)
-        return areaAverage(columns, rows) { line, at, column, row, weight ->
-            val index = (row * from.width + column) * 3
-            line[at] += weight * from.pixels[index]
-            line[at + 1] += weight * from.pixels[index + 1]
-            line[at + 2] += weight * from.pixels[index + 2]
-        }
-    }
-
-    private fun resampleSource(width: Int, height: Int): DoubleArray {
         val image = photo.image
         val columns = spans(left, right, width, image.keptWidth)
         val rows = spans(top, bottom, height, image.keptHeight)
-        return areaAverage(columns, rows) { line, at, column, row, weight ->
-            val color = blend(image.pixels[row * image.keptWidth + column])
-            line[at] += weight * LINEAR[color ushr 16 and 0xff]
-            line[at + 1] += weight * LINEAR[color ushr 8 and 0xff]
-            line[at + 2] += weight * LINEAR[color and 0xff]
-        }
-    }
-
-    /** Averages over the cells of [columns] and [rows], [add] adding a source pixel to a line of cells. */
-    private inline fun areaAverage(
-        columns: List<Span>,
-        rows: List<Span>,
-        add: (line: DoubleArray, at: Int, column: Int, row: Int, weight: Double) -> Unit,
-    ): DoubleArray {
-        val width = columns.size
         val behind = linearOfArgb(intArrayOf(background))
-        val result = DoubleArray(width * rows.size * 3)
+        val result = DoubleArray(width * height * 3)
         val line = DoubleArray(width * 3)
         var lineRow = -1
-        for (y in rows.indices) {
+
+        fun average(row: Int) {
+            for (x in 0 until width) {
+                val span = columns[x]
+                for (channel in 0 until 3) line[x * 3 + channel] = span.outside * behind[channel]
+                for (i in span.weights.indices) {
+                    val color = blend(image.pixels[row * image.keptWidth + span.first + i])
+                    val weight = span.weights[i]
+                    line[x * 3] += weight * LINEAR[color ushr 16 and 0xff]
+                    line[x * 3 + 1] += weight * LINEAR[color ushr 8 and 0xff]
+                    line[x * 3 + 2] += weight * LINEAR[color and 0xff]
+                }
+            }
+            lineRow = row
+        }
+
+        for (y in 0 until height) {
             val span = rows[y]
             val start = y * width * 3
             for (i in 0 until width * 3) result[start + i] = span.outside * behind[i % 3]
             for (i in span.weights.indices) {
-                val row = span.first + i
-                if (lineRow != row) {
-                    for (x in 0 until width) {
-                        val across = columns[x]
-                        for (channel in 0 until 3) line[x * 3 + channel] = across.outside * behind[channel]
-                        for (k in across.weights.indices) add(line, x * 3, across.first + k, row, across.weights[k])
-                    }
-                    lineRow = row
-                }
+                if (lineRow != span.first + i) average(span.first + i)
                 for (j in line.indices) result[start + j] += span.weights[i] * line[j]
             }
         }
