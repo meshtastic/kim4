@@ -35,6 +35,8 @@ private const val BITONAL_DISTANCE = 0.35
 private const val BITONAL_RADIUS = 0.1
 private const val BITONAL_COVER = 0.9
 private const val BITONAL_SAMPLE = 7
+private const val NEAR_RADIUS = 0.05
+private const val NEAR_COVER = 0.95
 
 /** Ink under this share of line art is thin lines, which keep a cell from [INK_COVER] of it on. */
 private const val THIN_INK = 0.2
@@ -143,9 +145,13 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     /** Whether the photo is close to two colors far apart, as drawings, documents and codes are. */
     fun isBitonal(): Boolean = twoColors.apart >= BITONAL_DISTANCE && twoColors.close >= BITONAL_COVER
 
-    /** Whether [raster] gives every cell the profile's color nearest to it, which no other colors improve on. */
-    fun isExact(raster: PhotoRaster): Boolean =
-        entries(image(raster.width, raster.height)).contentEquals(raster.entries)
+    /** Whether [raster] gives nearly every cell a color close to its own, as it can for flat art alone. */
+    fun isNearlyExact(raster: PhotoRaster): Boolean {
+        val own = oklab(image(raster.width, raster.height))
+        val given = oklab(raster.entries.flatMap { linearOf4096(it).asList() }.toDoubleArray())
+        val near = raster.entries.indices.count { distance(own, it, given, it) < NEAR_RADIUS * NEAR_RADIUS }
+        return near >= NEAR_COVER * raster.entries.size
+    }
 
     /**
      * Adds to the ink of line art with little of it. The nearest color asks a cell to be nearly all of a dark ink,

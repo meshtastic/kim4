@@ -24,6 +24,13 @@ import kotlin.math.abs
 
 private const val MIN_SIDE = 12
 private const val MAX_PHOTO_CELLS = 96
+
+/** Flat art shown nearly as it is in [FLAT_COLORS] colors at [FLAT_SIDE] cells leaves little to search for. */
+private const val FLAT_COLORS = 4
+private const val FLAT_SIDE = 80
+
+/** How many sizes past its own the thorough search of a pick of flat art tries. */
+private const val FLAT_WALK = 2
 private const val DETECT_SIDE = 64
 private const val REFERENCE_SIDE = 256
 private const val PHOTO_EPSILON = 0.75
@@ -221,8 +228,8 @@ internal class Fitter(
         /** The size each searched candidate reached, [MIN_SIDE] for one that fits at none. */
         private val sizes = mutableListOf<Pair<Candidate, Int>>()
 
-        /** Whether a candidate shows the photo as it is at the largest size, which leaves nothing to search for. */
-        private var isExact = false
+        /** Whether a candidate has shown the photo to be flat art, and large. */
+        private var isFlat = false
 
         private fun grid(size: Int) = gridFor(size, sketch.width, sketch.height, PHOTO_EPSILON)
 
@@ -255,10 +262,12 @@ internal class Fitter(
             for ((index, candidate) in all.withIndex()) {
                 search(candidate)
                 if (index >= first.lastIndex && found.isNotEmpty()) publishBest()
-                if (index >= first.lastIndex && isExact) break
+                if (index >= first.lastIndex && isFlat) break
                 if (index < all.lastIndex) yield(Unit)
             }
             if (found.isEmpty()) tooBig()
+            // A small size can rank first on how its cells happen to line up with flat art, so only large ones go on.
+            if (isFlat) found.removeAll { it.size < FLAT_SIDE }
         }
 
         /** Bisects for the largest size that fits, starting at the size of the nearest candidate already searched. */
@@ -281,7 +290,9 @@ internal class Fitter(
             }
             best?.let {
                 found += it
-                if (it.size == MAX_PHOTO_CELLS && source.isExact(raster(candidate, it.size))) isExact = true
+                if (it.size >= FLAT_SIDE && it.encoding.photoColors <= FLAT_COLORS && !isFlat) {
+                    isFlat = source.isNearlyExact(raster(candidate, it.size))
+                }
             }
             sizes += candidate to (best?.size ?: MIN_SIDE)
         }
@@ -333,7 +344,8 @@ internal class Fitter(
                 // The quick encoding stands until the thorough one of the same cells replaces it.
                 var atStart = pick
                 var size = pick.size
-                while (size <= MAX_PHOTO_CELLS) {
+                val last = if (isFlat) minOf(size + FLAT_WALK, MAX_PHOTO_CELLS) else MAX_PHOTO_CELLS
+                while (size <= last) {
                     yield(Unit)
                     val raster = raster(pick.candidate, size)
                     val encoding = attempt(grid(size), raster, quick = false, simplified = false, look) ?: break

@@ -102,6 +102,38 @@ class FitFuzzTest {
         }
     }
 
+    @Test
+    fun flatArtIsNotSearchedThroughEveryCandidate() {
+        // Red, white and blue bands with soft edges, so that no cells match them exactly.
+        val bands = intArrayOf(0xcc2222, 0xffffff, 0x113399)
+        val argb = IntArray(256 * 256) {
+            val y = it / 256
+            val band = (y / 86).coerceAtMost(2)
+            // 6 rows of ramp into the next band.
+            val next = bands[(band + 1).coerceAtMost(2)]
+            val ramp = (y - (band * 86 + 80)).coerceAtLeast(0)
+            var color = 0xff
+            for (shift in intArrayOf(16, 8, 0)) {
+                val here = bands[band] shr shift and 0xff
+                color = color shl 8 or (here + ((next shr shift and 0xff) - here) * ramp / 6)
+            }
+            color
+        }
+        // Automatic would call this a graphic, which is one candidate.
+        val options = Im4EncodeOptionsBuilder(163).apply { look(Im4Look.Photo) }.build()
+        val session = Im4Encoder.start(photoSketch(argb, 256, 256), options)
+        var steps = 0
+        while (!session.isFinished) {
+            session.advance()
+            steps++
+        }
+
+        // One step a candidate at the largest size, so 40 candidates take more.
+        assertTrue(steps < 30, "$steps steps")
+        val encoding = assertIs<Im4EncodeResult.Encoded>(session.result).encoding
+        assertTrue(encoding.document.width >= 80, "$encoding")
+    }
+
     private companion object {
         const val DEFAULT_CASES = 10
     }
