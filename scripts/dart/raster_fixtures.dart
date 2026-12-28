@@ -51,8 +51,9 @@ List<int> entriesOf(PaletteProfile profile) {
 Im4RasterImage generate(math.Random random) {
   final profile = profiles[random.nextInt(profiles.length)];
   final entries = entriesOf(profile);
-  final large = random.nextInt(25) == 0;
-  int side() => large ? 65 + random.nextInt(40) : (random.nextBool() ? 1 + random.nextInt(24) : 8 + random.nextInt(41));
+  // Small layers: the Kotlin test re-encodes all of them, and a browser ends a test run after 30 seconds.
+  final large = random.nextInt(100) == 0;
+  int side() => large ? 65 + random.nextInt(16) : (random.nextBool() ? 1 + random.nextInt(16) : 8 + random.nextInt(25));
   final width = side();
   final height = random.nextInt(3) == 0 ? width : side();
   final colorCount = 1 + random.nextInt(random.nextInt(8) == 0 ? 40 : 8);
