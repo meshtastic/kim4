@@ -19,7 +19,10 @@
 
 package org.meshtastic.kim4
 
+import kotlin.jvm.JvmStatic
+
 /** Decodes im4, the Meshtastic format for a small vector and raster image in one packet. */
+@MustUseReturnValues
 public object Im4 {
     /**
      * Decodes one im4 document, such as the `im4` field of a `PacketMedia` message.
@@ -28,9 +31,11 @@ public object Im4 {
      * large: with repeats expanded, 4096 figures, 16384 path points, 16384 bytes of text, 262144 raster pixels and 8
      * nested groups.
      */
+    @JvmStatic
     @Suppress("TooGenericExceptionCaught")
     public fun decode(bytes: ByteArray): Im4Result = try {
-        Im4Result.Decoded(DocumentDecoder(DocumentBits(bytes)).decode())
+        if (bytes.size > MAX_BYTES) invalid("Document has too many bytes")
+        Im4Result.Decoded(DocumentDecoder(DocumentBits(bytes)).decode().resolve(bytes))
     } catch (e: Im4Exception) {
         if (e.unsupported) Im4Result.Unsupported(e.reason) else Im4Result.Invalid(e.reason)
     } catch (e: RuntimeException) {
@@ -39,19 +44,36 @@ public object Im4 {
     }
 }
 
+/** Far more than any document within the format's limits needs, and few enough that counting bits cannot overflow. */
+internal const val MAX_BYTES: Int = 1 shl 24
+
 /** What [Im4.decode] made of its input. */
+@MustUseReturnValues
 public sealed interface Im4Result {
+    /** The document, or null when the input was not decoded. */
+    public val documentOrNull: Im4Document?
+        get() = null
+
     /** The input is a valid document. */
-    public class Decoded internal constructor(public val document: Im4Document) : Im4Result
+    public class Decoded internal constructor(public val document: Im4Document) : Im4Result {
+        override val documentOrNull: Im4Document
+            get() = document
+
+        override fun toString(): String = "Decoded($document)"
+    }
 
     /** The input is damaged, is not im4, or passes a limit of the format. [reason] is for logs. */
-    public class Invalid internal constructor(public val reason: String) : Im4Result
+    public class Invalid(public val reason: String) : Im4Result {
+        override fun toString(): String = "Invalid($reason)"
+    }
 
     /**
      * The input uses a mode, command, color profile or text version this release does not know, so a newer one may
      * decode it. [reason] is for logs.
      */
-    public class Unsupported internal constructor(public val reason: String) : Im4Result
+    public class Unsupported(public val reason: String) : Im4Result {
+        override fun toString(): String = "Unsupported($reason)"
+    }
 }
 
 internal class Im4Exception(val reason: String, val unsupported: Boolean = false) : Exception(reason)

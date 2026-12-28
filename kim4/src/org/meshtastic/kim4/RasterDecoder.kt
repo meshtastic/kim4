@@ -89,7 +89,7 @@ internal class RasterImage(val width: Int, val height: Int, val pixels: IntArray
 
 private fun indexBits(count: Int) = bitLength(count - 1)
 
-internal class RasterDecoder(private val r: RasterBits, private val profile: Im4Profile) {
+internal class RasterDecoder(private val r: RasterBits, private val profile: Profile) {
     fun decode(flags: Int): RasterImage {
         val scan = Scan.entries[flags and 3]
         val whiteBackground = flags and 4 != 0
@@ -207,7 +207,7 @@ internal class RasterDecoder(private val r: RasterBits, private val profile: Im4
                 2 -> rangePalette()
 
                 else -> {
-                    if (profile != Im4Profile.DynamicGlobal512) invalid("Banked palette needs dynamicGlobal512")
+                    if (profile != Profile.DynamicGlobal512) invalid("Banked palette needs dynamicGlobal512")
                     if (r.bit()) orderedBankPalette() else bankBitmapPalette()
                 }
             }

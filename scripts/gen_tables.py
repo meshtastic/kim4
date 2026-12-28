@@ -35,6 +35,8 @@ def main():
     source = Path(sys.argv[1]) / "cpp/src"
     palette = (source / "palette_tables.inc").read_text()
     text = (source / "txt_tables.inc").read_text()
+    # TextDecoder turns a rune into one Char.
+    assert all(r <= 0xFFFF for n in ("kTxtPunctuation", "kTxtRunes") for r in values(text, n)), "a rune needs two Chars"
     rgb, rune = (lambda v: f"0x{v & 0xFFFFFF:06x}"), (lambda v: f"0x{v:04x}")
 
     header = (ROOT / "config/license-header.txt").read_text().replace("$YEAR", "2026")

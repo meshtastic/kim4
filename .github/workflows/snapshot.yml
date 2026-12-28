@@ -37,12 +37,13 @@ jobs:
           done
 
       # <last tag>.<commits since>-g<sha>-SNAPSHOT on main; a branch adds b-<slug>, which sorts below main's snapshots
-      # of the same tag.
+      # of the same tag. Before the first release the tag counts as 0.0.0.
       - name: Name the snapshot
         id: version
         run: |
           set -euo pipefail
-          d=$(git describe --tags --long --match 'v[0-9]*' HEAD) || { echo "::error::no v* tag to name the snapshot from"; exit 1; }
+          d=$(git describe --tags --long --match 'v[0-9]*' HEAD 2>/dev/null) ||
+            d="v0.0.0-$(git rev-list --count HEAD)-g$(git rev-parse --short HEAD)"
           sha=${d##*-}
           rest=${d%-*}
           count=${rest##*-}
@@ -97,3 +98,18 @@ jobs:
             echo
             echo "Add \`maven(\"https://central.sonatype.com/repository/maven-snapshots/\")\` to the consumer's repositories."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # SwiftPM can't take a Maven snapshot, so an Apple client starts from this copy as a local binaryTarget.
+      - name: Build the XCFramework
+        run: |
+          ./kotlin build
+          scripts/apple-retag.sh xcframework build/xcframework/Kim4.xcframework
+          # Zipped here, because the upload drops the symlinks in the Mac Catalyst slice.
+          ditto -c -k --keepParent build/xcframework/Kim4.xcframework build/Kim4.xcframework.zip
+
+      - name: Attach the XCFramework
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Kim4.xcframework.zip
+          path: build/Kim4.xcframework.zip
+          if-no-files-found: error
