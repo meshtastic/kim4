@@ -37,9 +37,6 @@ private const val WAVE_POINTS = 4
 /** Keeps a box that ends at the edge of the sketch from counting as past it on a rounding error. */
 private const val INSIDE_SLACK = 1e-2f
 
-/** An advance wider than most text has, to tell that a line is sure to fit. */
-private const val WIDE_ADVANCE = 0.7f
-
 /** The grid a sketch is mapped to, and how far in cells a thinned stroke may stray from the one drawn. */
 internal class Grid(val width: Int, val height: Int, val epsilon: Double)
 
@@ -257,27 +254,30 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
             }
         val anchor = (label.origin.x + share * wide) * scaleX
         val inside = label.origin.x >= 0 && label.origin.x + wide <= sketch.width + INSIDE_SLACK
+        // A font measures no line wider than its size for each UTF-16 unit.
         val longest = label.text.split('\n').maxOf { it.length }
         var size = length(label.fontSize)
         while (true) {
-            // As many cells for each cell of font as in the sketch, or more, so that no line breaks sooner.
+            // As many cells for each cell of font as in the sketch, or more, so that no font breaks a line sooner.
             val needed = ceil(wide * size / label.fontSize).toInt()
             // Cut to the image before the box is placed, so that it stays around its anchor.
             val width = if (label.boxWidth == null) needed else needed.coerceIn(1, grid.width)
             val left = if (share == 0f) label.origin.x * scaleX else anchor - share * width + 0.5f
             val origin = cell(left, label.origin.y * scaleY)
             val room = if (label.boxWidth == null) grid.width - origin.x else grid.width
-            val whole = needed <= room && !(inside && (origin.x < 0 || origin.x + width > grid.width))
-            // A box that is cut, or reaches past the image, does no harm to text short enough for what is left of it.
-            val line = longest * size * WIDE_ADVANCE
-            val short =
-                line <= minOf(needed, room) &&
-                    (!inside || (anchor - share * line >= -0.5f && anchor + (1 - share) * line <= grid.width + 0.5f))
-            if (size == 1 || whole || short) {
+            val inGrid = origin.x >= 0 && origin.x + width <= grid.width
+            val whole = needed <= room && (inGrid || (!inside && size <= label.fontSize * scale))
+            // Without a box from the caller, text that surely stays on its line needs no more room than that.
+            val short = label.boxWidth == null && longest * size <= minOf(needed, room)
+            if (whole || short || size == 1) {
+                // At the smallest font the box moves in from the edge instead.
+                val x =
+                    if (whole || short || !inside) origin.x else minOf(origin.x, grid.width - width).coerceAtLeast(0)
+                val boxed = label.boxWidth?.let { width }
                 return RawFigure.Text(
                     RawStyle(box, glyphs, 1),
-                    RawPoint(origin.x, raised(label, wide, size, origin.y)),
-                    label.boxWidth?.let { width },
+                    RawPoint(x, raised(label, wide, size, boxed ?: (grid.width - x), origin.y)),
+                    boxed,
                     size,
                     label.align,
                     label.text,
@@ -288,11 +288,14 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         }
     }
 
-    /** [y], or higher when the lines fit under the label's origin in the sketch and do not at [size] on the grid. */
-    private fun raised(label: SketchElement.Label, wide: Float, size: Int, y: Int): Int {
-        val lines = wrapText(label.text, wide) { it.length * label.fontSize * ADVANCE }.size
-        val bottom = label.origin.y + lines * label.fontSize * Im4Text.LINE_HEIGHT
-        if (label.origin.y < 0 || bottom > sketch.height + INSIDE_SLACK) return y
+    /** [y], or higher when a line that the sketch shows might end below the grid. */
+    private fun raised(label: SketchElement.Label, wide: Float, size: Int, width: Int, y: Int): Int {
+        if (label.origin.y < 0) return y
+        fun atMost(box: Float, font: Float) = wrapText(label.text, box) { it.length * font }.size
+        val under = (sketch.height + INSIDE_SLACK - label.origin.y) / (label.fontSize * Im4Text.LINE_HEIGHT)
+        val lines =
+            minOf(floor(under).toInt(), atMost(wide, label.fontSize), atMost(width.toFloat(), size.toFloat()))
+        if (lines <= 0) return y
         return minOf(y, max(0, grid.height - lines * ceil(size * Im4Text.LINE_HEIGHT).toInt()))
     }
 
