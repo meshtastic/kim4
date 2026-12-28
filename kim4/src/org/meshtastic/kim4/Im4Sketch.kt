@@ -28,7 +28,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** The average advance of a character as a share of the font size, for text that no font has measured. */
-private const val ADVANCE = 0.55f
+internal const val ADVANCE = 0.55f
 
 /** How far each stroke of an arrow head turns from the direction of travel. */
 internal const val ARROW_ANGLE: Double = 150.0 * PI / 180.0

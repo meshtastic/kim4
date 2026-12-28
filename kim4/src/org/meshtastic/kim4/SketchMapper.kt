@@ -37,6 +37,9 @@ private const val WAVE_POINTS = 4
 /** Keeps a box that ends at the edge of the sketch from counting as past it on a rounding error. */
 private const val INSIDE_SLACK = 1e-2f
 
+/** An advance wider than most text has, to tell that a line is sure to fit. */
+private const val WIDE_ADVANCE = 0.7f
+
 /** The grid a sketch is mapped to, and how far in cells a thinned stroke may stray from the one drawn. */
 internal class Grid(val width: Int, val height: Int, val epsilon: Double)
 
@@ -254,6 +257,7 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
             }
         val anchor = (label.origin.x + share * wide) * scaleX
         val inside = label.origin.x >= 0 && label.origin.x + wide <= sketch.width + INSIDE_SLACK
+        val longest = label.text.split('\n').maxOf { it.length }
         var size = length(label.fontSize)
         while (true) {
             // As many cells for each cell of font as in the sketch, or more, so that no line breaks sooner.
@@ -263,13 +267,16 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
             val left = if (share == 0f) label.origin.x * scaleX else anchor - share * width + 0.5f
             val origin = cell(left, label.origin.y * scaleY)
             val room = if (label.boxWidth == null) grid.width - origin.x else grid.width
-            // A smaller font where the box would be cut to the image, or reach past an edge that it was inside.
-            val cut = needed > room
-            val past = inside && (origin.x < 0 || origin.x + width > grid.width)
-            if (size == 1 || !(cut || past)) {
+            val whole = needed <= room && !(inside && (origin.x < 0 || origin.x + width > grid.width))
+            // A box that is cut, or reaches past the image, does no harm to text short enough for what is left of it.
+            val line = longest * size * WIDE_ADVANCE
+            val short =
+                line <= minOf(needed, room) &&
+                    (!inside || (anchor - share * line >= -0.5f && anchor + (1 - share) * line <= grid.width + 0.5f))
+            if (size == 1 || whole || short) {
                 return RawFigure.Text(
                     RawStyle(box, glyphs, 1),
-                    origin,
+                    RawPoint(origin.x, raised(label, wide, size, origin.y)),
                     label.boxWidth?.let { width },
                     size,
                     label.align,
@@ -279,6 +286,14 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
             }
             size--
         }
+    }
+
+    /** [y], or higher when the lines fit under the label's origin in the sketch and do not at [size] on the grid. */
+    private fun raised(label: SketchElement.Label, wide: Float, size: Int, y: Int): Int {
+        val lines = wrapText(label.text, wide) { it.length * label.fontSize * ADVANCE }.size
+        val bottom = label.origin.y + lines * label.fontSize * Im4Text.LINE_HEIGHT
+        if (label.origin.y < 0 || bottom > sketch.height + INSIDE_SLACK) return y
+        return minOf(y, max(0, grid.height - lines * ceil(size * Im4Text.LINE_HEIGHT).toInt()))
     }
 
     /** A line, or a dot when both ends are one cell. */

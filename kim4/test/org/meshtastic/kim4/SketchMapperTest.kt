@@ -21,8 +21,10 @@ package org.meshtastic.kim4
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -133,9 +135,11 @@ class SketchMapperTest {
             // Where the box starts, ending at the right edge of the sketch in the last case of each.
             for ((align, share) in listOf(Im4Align.Left to 0f, Im4Align.Center to 0.5f, Im4Align.Right to 1f)) {
                 for (x in floatArrayOf(10f, (320f - box) / 2, 320f - box)) {
+                    // One line whose foot is on the bottom edge of the sketch.
+                    val y = 320f - fontSize * 1.21f
                     val sketch =
                         Im4SketchBuilder(320f, 320f).apply {
-                            text(text, x, 280f, fontSize, BLACK, 0, box, align)
+                            text(text, x, y, fontSize, BLACK, 0, box, align)
                         }.build()
                     for (side in 12..256) {
                         val figure = sketch.toDocument(gridFor(side, 320f, 320f, 0.75), null, false).figures.single()
@@ -146,6 +150,8 @@ class SketchMapperTest {
                         assertEquals(1, wrapText(text, width.toFloat(), measure(label.fontSize.toFloat())).size, at)
                         // A font of one cell cannot shrink.
                         if (label.fontSize > 1) assertTrue(label.origin.x >= 0 && label.origin.x + width <= side, at)
+                        assertTrue(label.origin.y >= 0, at)
+                        assertTrue(label.origin.y + ceil(label.fontSize * 1.209f) <= side, "$at: ${label.origin.y}")
                         // The edge the lines sit against stays where it was put.
                         val anchor = (x + share * box) * side / 320
                         assertTrue(abs(label.origin.x + share * width - anchor) <= 1, "$at: ${label.origin.x}, $width")
@@ -178,6 +184,42 @@ class SketchMapperTest {
                 assertTrue(abs(label.origin.x + share * width - anchor * side / 320) <= 1, at)
             }
         }
+    }
+
+    @Test
+    fun aShortCaptionKeepsItsSize() {
+        val text = "Checkpoint 10"
+        for (fontSize in floatArrayOf(10f, 16f, 20f)) {
+            for (x in floatArrayOf(0f, 5f, 160f)) {
+                // Short even where the font rounds up by half.
+                if (x + text.length * fontSize * 0.7f * 1.5f > 320) continue
+                // Unboxed, and in a box as wide as the sketch.
+                val sketches =
+                    listOf(
+                        Im4SketchBuilder(320f, 320f).apply { text(text, x, 100f, fontSize, BLACK) },
+                        Im4SketchBuilder(320f, 320f).apply {
+                            text(text, 0f, 100f, fontSize, BLACK, 0, 320f, Im4Align.Left)
+                        },
+                    ).map { it.build() }
+                for (side in 12..256) {
+                    for (sketch in sketches) {
+                        val figure = sketch.toDocument(gridFor(side, 320f, 320f, 0.75), null, false).figures.single()
+                        val nearest = (fontSize * side / 320).roundToInt().coerceAtLeast(1)
+
+                        assertEquals(nearest, (figure as RawFigure.Text).fontSize, "$fontSize at $x, $side cells")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aCaptionPlacedPartlyBelowTheImageStaysThere() {
+        val sketch = Im4SketchBuilder(320f, 320f).apply { text("On my way", 10f, 300f, 36f, BLACK) }.build()
+
+        val figure = sketch.toDocument(gridFor(40, 320f, 320f, 0.75), null, false).figures.single()
+
+        assertEquals(37, (figure as RawFigure.Text).origin.y)
     }
 
     @Test
