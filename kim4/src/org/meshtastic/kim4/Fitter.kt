@@ -137,7 +137,7 @@ internal class Fitter(
         photo: PhotoRaster?,
         quick: Boolean,
         simplified: Boolean,
-        look: Im4Look,
+        look: Im4Look?,
     ): Im4Encoding? {
         val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
         val bytes =
@@ -160,7 +160,6 @@ internal class Fitter(
 
     private suspend fun SequenceScope<Unit>.drawing() {
         val base = options.base
-        val look = if (options.look == Im4Look.Auto) Im4Look.Photo else options.look
         // A base fixes the size, which leaves only the thinning to give up.
         val rungs = if (base == null) LADDER else LADDER.distinctBy { it.second }
         for ((index, rung) in rungs.withIndex()) {
@@ -171,7 +170,7 @@ internal class Fitter(
                 } else {
                     Grid(base.width, base.height, epsilon)
                 }
-            val encoding = attempt(grid, null, quick = true, simplified = index > 0, look)
+            val encoding = attempt(grid, null, quick = true, simplified = index > 0, look = null)
             if (encoding != null) {
                 publish(listOf(encoding))
                 isRefined = true
@@ -197,7 +196,7 @@ internal class Fitter(
     private inner class PhotoSearch(private val source: PhotoSource, private val reference: Grid) {
         private val look =
             when {
-                options.look != Im4Look.Auto -> options.look
+                options.look != Im4Look.Automatic -> options.look
                 source.isBitonal(reference.width, reference.height) -> Im4Look.LineArt
                 source.isGraphic(grid(DETECT_SIDE).width, grid(DETECT_SIDE).height) -> Im4Look.Graphic
                 else -> Im4Look.Photo
@@ -208,7 +207,7 @@ internal class Fitter(
                 look == Im4Look.Graphic -> listOf(MAX_COLORS)
                 look == Im4Look.LineArt -> listOf(2)
                 look == Im4Look.BlackAndWhite || look == Im4Look.Dithered -> GRAY_COLORS
-                options.look == Im4Look.Auto -> AUTO_COLORS
+                options.look == Im4Look.Automatic -> AUTO_COLORS
                 else -> PHOTO_COLORS
             }
         private val lambdas =

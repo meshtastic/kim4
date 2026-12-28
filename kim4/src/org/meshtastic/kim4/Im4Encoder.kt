@@ -19,12 +19,14 @@
 
 package org.meshtastic.kim4
 
+import kotlin.experimental.ExperimentalObjCName
 import kotlin.jvm.JvmStatic
+import kotlin.native.ObjCName
 
 /** How a photo is turned into cells and colors. */
 public enum class Im4Look {
-    /** The encoder weighs size against colors for this photo. */
-    Auto,
+    /** The encoder picks the look and weighs size against colors for this photo. */
+    Automatic,
 
     /** A photograph: 4 to 16 colors in flat areas. */
     Photo,
@@ -33,9 +35,13 @@ public enum class Im4Look {
     Graphic,
 
     /** Dark lines on a light ground, or the reverse, in 2 colors. */
+    @OptIn(ExperimentalObjCName::class)
+    @ObjCName("lineArt")
     LineArt,
 
     /** A photograph in shades of gray. */
+    @OptIn(ExperimentalObjCName::class)
+    @ObjCName("blackAndWhite")
     BlackAndWhite,
 
     /** A photograph with a scattering of dots that suggests more colors. It is sent smaller. */
@@ -66,7 +72,7 @@ public class Im4EncodeOptions internal constructor(
  * @throws IllegalArgumentException when [maxBytes] is under [Im4Encoder.MIN_BYTES].
  */
 public class Im4EncodeOptionsBuilder(private val maxBytes: Int) {
-    private var look = Im4Look.Auto
+    private var look = Im4Look.Automatic
     private var photoColors = 0
     private var base: Im4Document? = null
 
@@ -74,13 +80,17 @@ public class Im4EncodeOptionsBuilder(private val maxBytes: Int) {
         require(maxBytes >= Im4Encoder.MIN_BYTES) { "maxBytes is under ${Im4Encoder.MIN_BYTES}" }
     }
 
-    /** How the photo is treated. [Im4Look.Auto] until set. */
+    /** How the photo is treated. [Im4Look.Automatic] until set. */
     public fun look(look: Im4Look) {
         this.look = look
     }
 
     /**
      * Fixes the number of photo colors, 2 to 16; 0, the default, lets the encoder choose.
+     *
+     * A fixed number is a hard limit, for a caller who wants that many colors. A UI which remembers a person's pick
+     * should keep the default and choose among the encoding and the alternatives by their
+     * [photoColors][Im4Encoding.photoColors].
      *
      * @throws IllegalArgumentException for any other number.
      */
@@ -119,7 +129,11 @@ public object Im4Encoder {
         return Im4EncodeSession(Fitter(sketch, options))
     }
 
-    /** Encodes [sketch] to the end: [start], then [Im4EncodeSession.advance] until it is finished. */
+    /**
+     * Encodes [sketch] to the end: [start], then [Im4EncodeSession.advance] until it is finished.
+     *
+     * @throws IllegalArgumentException as [start] does.
+     */
     @JvmStatic
     public fun fit(sketch: Im4Sketch, options: Im4EncodeOptions): Im4EncodeResult {
         val session = start(sketch, options)
@@ -127,7 +141,11 @@ public object Im4Encoder {
         return session.result
     }
 
-    /** [fit] with [Im4Look.Auto] in at most [maxBytes] bytes. */
+    /**
+     * [fit] with [Im4Look.Automatic] in at most [maxBytes] bytes.
+     *
+     * @throws IllegalArgumentException when [sketch] is empty or [maxBytes] is under [MIN_BYTES].
+     */
     @JvmStatic
     public fun fit(sketch: Im4Sketch, maxBytes: Int): Im4EncodeResult =
         fit(sketch, Im4EncodeOptionsBuilder(maxBytes).build())
@@ -215,8 +233,8 @@ public class Im4Encoding internal constructor(
     public val simplified: Boolean,
     /** The value for `PacketMedia.im4_base`, or 0 when the encoding has no base. */
     public val baseId: Int,
-    /** The look it was made with: never [Im4Look.Auto]. */
-    public val look: Im4Look,
+    /** The look the photo was made with, never [Im4Look.Automatic], or null without a photo. */
+    public val look: Im4Look?,
 ) {
     /** How many bytes it takes. */
     public val byteCount: Int

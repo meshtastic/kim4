@@ -38,7 +38,7 @@ val sketch = im4Sketch(canvas.width, canvas.height) {
     arrow(40f, 200f, 180f, 90f, 0xFFDD2222.toInt(), 6f)
     text("On my way", 16f, 260f, 28f, 0xFFFFFFFF.toInt())
 }
-val options = Im4EncodeOptionsBuilder(maxBytes = 163).apply { look(Im4Look.Auto) }.build()
+val options = Im4EncodeOptionsBuilder(maxBytes = 163).apply { look(Im4Look.Automatic) }.build()
 val session = Im4Encoder.start(sketch, options)
 while (!session.isFinished && isActive) {
     if (session.advance()) publish(session.result, session.isRefined)

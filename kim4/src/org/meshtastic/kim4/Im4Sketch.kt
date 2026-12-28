@@ -344,7 +344,11 @@ public class Im4SketchBuilder(private val width: Float, private val height: Floa
     }
 }
 
-/** Builds an [Im4Sketch] in a block: `im4Sketch(320f, 320f) { line(...) }`. */
+/**
+ * Builds an [Im4Sketch] in a block: `im4Sketch(320f, 320f) { line(...) }`.
+ *
+ * @throws IllegalArgumentException and [IllegalStateException] as the functions of [Im4SketchBuilder] do.
+ */
 public inline fun im4Sketch(width: Float, height: Float, block: Im4SketchBuilder.() -> Unit): Im4Sketch =
     Im4SketchBuilder(width, height).apply(block).build()
 
