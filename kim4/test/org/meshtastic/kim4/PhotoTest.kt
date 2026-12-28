@@ -54,6 +54,24 @@ class PhotoTest {
     }
 
     @Test
+    fun aLargePhotoIsKeptSmallerWithClearPixelsCountingForNothing() {
+        // Twice the kept width: black beside white on the left, clear red beside opaque blue on the right.
+        val argb = IntArray(2048 * 2) {
+            val odd = it % 2 == 1
+            val color = if (it % 2048 < 1024) (if (odd) 0xffffffffu else 0xff000000u) else null
+            color?.toInt() ?: if (odd) 0xff0000ff.toInt() else 0x00ff0000
+        }
+
+        val photo = Im4Photo(argb, 2048, 2)
+        argb.fill(0)
+
+        assertEquals(listOf(2048, 2, 1024, 1), listOf(photo.width, photo.height, photo.keptWidth, photo.keptHeight))
+        // Half the light of white is sRGB 188. The clear red leaves no trace in the blue.
+        assertEquals(0xffbcbcbc.toInt(), photo.pixels.first())
+        assertEquals(0x800000ff.toInt(), photo.pixels.last())
+    }
+
+    @Test
     fun smoothingRemovesASpeck() {
         fun inBlock(cell: Int) = cell % 16 in 8..11 && cell / 16 in 8..11
         val speck = 3 * 16 + 3
