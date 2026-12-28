@@ -214,7 +214,7 @@ jobs:
         run: |
           NOTES=$(scripts/changelog.sh notes "$V")
           cat > release-notes.md <<EOF
-          Decoder for im4, the Meshtastic format for vector and raster images in one packet,
+          Encoder and decoder for im4, the Meshtastic format for vector and raster images in one packet,
           in pure Kotlin Multiplatform with zero runtime dependencies.
 
           \`\`\`kotlin
