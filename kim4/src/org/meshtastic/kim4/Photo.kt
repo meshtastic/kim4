@@ -22,6 +22,7 @@ package org.meshtastic.kim4
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sqrt
 
 private const val MID_GRAY = 0.18
@@ -37,6 +38,12 @@ private const val BITONAL_COVER = 0.9
 private const val BITONAL_SAMPLE = 7
 private const val NEAR_RADIUS = 0.05
 private const val NEAR_COVER = 0.95
+
+/** Colors closer than this in Oklab count as one of the colors of flat art. */
+private const val SAME_COLOR = 0.08
+
+/** A color of flat art fills at least one in this many of the reference pixels, away from its edges. */
+private const val SMALLEST_AREA = 8000
 
 /** Ink under this share of line art is thin lines, which keep a cell from [INK_COVER] of it on. */
 private const val THIN_INK = 0.2
@@ -82,10 +89,52 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         PhotoScore(image(reference.width, reference.height), reference.width, reference.height)
     }
 
-    /** The photo as [width] x [height] cells in at most [colors] colors, smoothed by [lambda]. */
-    fun raster(width: Int, height: Int, colors: Int, lambda: Double, look: Im4Look): PhotoRaster {
+    /**
+     * The colors of the areas of one color, the largest first: what a viewer of flat art would name, however small.
+     * Edges, where colors mix, are not areas.
+     */
+    val flatColors: IntArray by lazy {
+        val width = reference.width
+        val entries = entries(image(width, reference.height))
+        val inside = entries.indices.filter { i ->
+            val entry = entries[i]
+            i % width > 0 && i % width < width - 1 && i >= width && i < entries.size - width &&
+                entries[i - 1] == entry && entries[i + 1] == entry &&
+                entries[i - width] == entry && entries[i + width] == entry
+        }
+        val smallest = max(entries.size / SMALLEST_AREA, 1)
+        val colors = mutableListOf<Int>()
+        for ((entry, count) in counts(IntArray(inside.size) { entries[inside[it]] }).entries.sortedByDescending {
+            it.value
+        }) {
+            if (count >= smallest && !shows(colors.toIntArray(), entry)) colors += entry
+        }
+        colors.take(MAX_COLORS).toIntArray()
+    }
+
+    /** How many of [flatColors] are among [entries]. */
+    fun flatColorsIn(entries: IntArray): Int = flatColors.count { shows(entries, it) }
+
+    private fun shows(entries: IntArray, color: Int): Boolean {
+        if (entries.isEmpty()) return false
+        val lab = oklab((intArrayOf(color) + entries).flatMap { linearOf4096(it).asList() }.toDoubleArray())
+        return (1..entries.size).any { distance(lab, it, lab, 0) < SAME_COLOR * SAME_COLOR }
+    }
+
+    /**
+     * The photo as [width] x [height] cells in at most [colors] colors, smoothed by [lambda]. [own] takes
+     * [flatColors] as the colors.
+     */
+    fun raster(width: Int, height: Int, colors: Int, lambda: Double, look: Im4Look, own: Boolean = false): PhotoRaster {
         val linear = image(width, height).let { if (look == Im4Look.BlackAndWhite) gray(it) else it }
-        val palette = palettes.getOrPut(listOf(width, height, colors, look)) { palette(linear, colors, look) }
+        val palette =
+            if (own) {
+                flatColors
+            } else {
+                palettes.getOrPut(listOf(width, height, colors, look)) {
+                    palette(linear, colors, look)
+                }
+            }
         val paletteLab = oklab(palette.flatMap { linearOf4096(it).asList() }.toDoubleArray())
         val labels =
             if (look == Im4Look.Dithered) {

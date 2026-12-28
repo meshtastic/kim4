@@ -31,6 +31,7 @@ private const val FLAT_SIDE = 80
 
 /** How many sizes past its own the thorough search of a pick of flat art tries. */
 private const val FLAT_WALK = 2
+private val FLAT_LAMBDAS = listOf(0.0, 0.006)
 private const val DETECT_SIDE = 64
 private const val REFERENCE_SIDE = 256
 private const val PHOTO_EPSILON = 0.75
@@ -50,8 +51,8 @@ private val BANDS = listOf(2, 4, 8, MAX_COLORS)
 private val LADDER =
     listOf(96 to 0.5, 96 to 1.0, 64 to 0.5, 64 to 1.0, 64 to 1.5, 48 to 1.0, 48 to 1.5, 32 to 1.0, 32 to 1.5, 32 to 2.5)
 
-/** One way to quantize the photo. */
-internal data class Candidate(val colors: Int, val lambda: Double)
+/** One way to quantize the photo. [own] takes the [colors] colors of flat art themselves as the palette. */
+internal data class Candidate(val colors: Int, val lambda: Double, val own: Boolean = false)
 
 /** Everything a raster body depends on. */
 private data class BodyKey(
@@ -70,6 +71,8 @@ private class Found(
     val encoding: Im4Encoding,
     val error: Double,
     val structure: Double,
+    /** The entries its cells have. */
+    val colors: IntArray,
 )
 
 /**
@@ -235,7 +238,7 @@ internal class Fitter(
 
         private fun raster(candidate: Candidate, size: Int): PhotoRaster {
             val grid = grid(size)
-            return source.raster(grid.width, grid.height, candidate.colors, candidate.lambda, look)
+            return source.raster(grid.width, grid.height, candidate.colors, candidate.lambda, look, candidate.own)
         }
 
         /** The two candidates that give the first result: two middle color counts, smoothed where the look is. */
@@ -265,9 +268,18 @@ internal class Fitter(
                 if (index >= first.lastIndex && isFlat) break
                 if (index < all.lastIndex) yield(Unit)
             }
+            // A palette worked out from the cells loses a small mark, so flat art also gets its own colors.
+            // The fewest colors give the largest alternative to it.
+            if (isFlat && source.flatColors.size > 1) {
+                val fewest = Candidate(colors.first(), FIRST_LAMBDA)
+                val more = FLAT_LAMBDAS.map { Candidate(source.flatColors.size, it, own = true) } + fewest
+                for (candidate in more.filter { it !in first }) {
+                    yield(Unit)
+                    search(candidate)
+                    publishBest()
+                }
+            }
             if (found.isEmpty()) tooBig()
-            // A small size can rank first on how its cells happen to line up with flat art, so only large ones go on.
-            if (isFlat) found.removeAll { it.size < FLAT_SIDE }
         }
 
         /** Bisects for the largest size that fits, starting at the size of the nearest candidate already searched. */
@@ -283,30 +295,44 @@ internal class Fitter(
                 val size = search.next()
                 val raster = raster(candidate, size)
                 val encoding = attempt(grid(size), raster, quick = true, simplified = false, look)
-                if (encoding != null) best = Found(candidate, size, encoding, raster.error, raster.structure)
+                if (encoding != null) best = found(candidate, size, encoding, raster)
                 search.record(encoding != null)
                 if (search.isDone) break
                 yield(Unit)
             }
             best?.let {
                 found += it
-                if (it.size >= FLAT_SIDE && it.encoding.photoColors <= FLAT_COLORS && !isFlat) {
+                // Only the encoder's own choice of colors for a photo has enough candidates to be worth ending.
+                val open = look == Im4Look.Photo && options.photoColors == 0 && !isFlat
+                if (open && it.size >= FLAT_SIDE && it.encoding.photoColors <= FLAT_COLORS) {
                     isFlat = source.isNearlyExact(raster(candidate, it.size))
                 }
             }
             sizes += candidate to (best?.size ?: MIN_SIDE)
         }
 
-        /** [entries] best first: each error over the least of all [among], color and structure added. */
+        /**
+         * [entries] best first: each error over the least of all [among], color and structure added. For flat art, what
+         * shows more of its colors comes before that, then what is large, as a small size can score well only on how
+         * its cells happen to line up.
+         */
         private fun ranked(entries: List<Found>, among: List<Found>): List<Found> {
             val error = among.minOf { it.error }.coerceAtLeast(TINY)
             val loss = among.minOf { 1 - it.structure }.coerceAtLeast(TINY)
-            return entries.sortedWith(
+            val byScore =
                 compareBy<Found> { it.error / error + (1 - it.structure) / loss }
                     .thenByDescending { it.size }
-                    .thenBy { it.candidate.colors },
+                    .thenBy { it.candidate.colors }
+            if (!isFlat) return entries.sortedWith(byScore)
+            val shown = entries.associateWith { source.flatColorsIn(it.colors) }
+            return entries.sortedWith(
+                compareByDescending<Found> { shown.getValue(it) }.thenByDescending { it.size >= FLAT_SIDE }
+                    .then(byScore),
             )
         }
+
+        private fun found(candidate: Candidate, size: Int, encoding: Im4Encoding, raster: PhotoRaster) =
+            Found(candidate, size, encoding, raster.error, raster.structure, raster.entries.toSet().toIntArray())
 
         private fun band(found: Found) = BANDS.indexOfFirst { found.encoding.photoColors <= it }
 
@@ -349,7 +375,7 @@ internal class Fitter(
                     yield(Unit)
                     val raster = raster(pick.candidate, size)
                     val encoding = attempt(grid(size), raster, quick = false, simplified = false, look) ?: break
-                    val entry = Found(pick.candidate, size, encoding, raster.error, raster.structure)
+                    val entry = found(pick.candidate, size, encoding, raster)
                     if (size == pick.size) atStart = entry else refined += entry
                     size++
                 }

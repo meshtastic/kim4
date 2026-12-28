@@ -19,6 +19,7 @@
 
 package org.meshtastic.kim4
 
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -132,6 +133,56 @@ class FitFuzzTest {
         assertTrue(steps < 30, "$steps steps")
         val encoding = assertIs<Im4EncodeResult.Encoded>(session.result).encoding
         assertTrue(encoding.document.width >= 80, "$encoding")
+    }
+
+    @Test
+    fun aFlatMapKeepsItsSmallMarks() {
+        // Two grounds, a river, a red marker and a yellow dot, drawn at 768 and averaged to 256.
+        fun at(x: Int, y: Int): Int {
+            // The green ground is under the line through these.
+            val shore =
+                when {
+                    x < 300 -> 500 - x * 80 / 300
+                    x < 520 -> 420 + (x - 300) * 180 / 220
+                    else -> 600 - (x - 520) * 80 / 248
+                }
+            val river =
+                when {
+                    y < 200 -> 100 + y * 80 / 200
+                    y < 420 -> 180 - (y - 200) * 40 / 220
+                    else -> 140 + (y - 420) * 120 / 348
+                }
+            fun within(cx: Int, cy: Int, r: Int) = (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r
+            return when {
+                within(540, 200, 20) -> 0xdc1e1e
+                within(312, 612, 12) -> 0xfad200
+                abs(x - river) <= 13 -> 0x5a8cd2
+                y >= shore -> 0x78aa6e
+                else -> 0xe6e1c8
+            }
+        }
+        val argb = IntArray(256 * 256) {
+            var color = 0xff
+            val samples = IntArray(9) { i -> at(it % 256 * 3 + i % 3, it / 256 * 3 + i / 3) }
+            for (shift in intArrayOf(16, 8, 0)) color = color shl 8 or (samples.sumOf { s -> s shr shift and 0xff } / 9)
+            color
+        }
+        for (budget in intArrayOf(163, 217)) {
+            val result = Im4Encoder.fit(photoSketch(argb, 256, 256), budget)
+            val encoded = assertIs<Im4EncodeResult.Encoded>(result)
+            val raster = encoded.encoding.document.figures.filterIsInstance<Im4Raster>().single()
+            val colors = raster.toArgbArray().toSet()
+            fun channel(color: Int, shift: Int) = color shr shift and 0xff
+            assertTrue(
+                colors.any { channel(it, 16) > 180 && channel(it, 8) < 100 && channel(it, 0) < 100 },
+                "no red at $budget: ${encoded.encoding}",
+            )
+            assertTrue(
+                colors.any { channel(it, 16) > 180 && channel(it, 8) > 150 && channel(it, 0) < 100 },
+                "no yellow at $budget: ${encoded.encoding}",
+            )
+            assertTrue(encoded.alternatives.isNotEmpty(), "$budget")
+        }
     }
 
     private companion object {
