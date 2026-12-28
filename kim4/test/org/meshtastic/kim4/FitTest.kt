@@ -234,8 +234,9 @@ class FitTest {
         assertTrue(larger > smaller)
     }
 
-    /** White block letters on a green board over a shaded sky, so that edges matter more than colors. */
+    /** White block letters on a green board over busy scenery, so that the letters need cells and the rest colors. */
     private fun sign(): IntArray {
+        val scenery = picture(7, 256)
         val letters =
             listOf(
                 "111100010010001111",
@@ -253,7 +254,7 @@ class FitTest {
             when {
                 ink -> -1
                 x in 36..219 && y in 70..185 -> 0xff006e3c.toInt()
-                else -> (0xff shl 24) or ((60 + y / 2) shl 16) or ((90 + x / 3) shl 8) or (220 - y / 2)
+                else -> scenery[it]
             }
         }
     }
@@ -268,23 +269,30 @@ class FitTest {
         val bands = result.alternatives.map(::band)
         assertFalse(band(winner) in bands, "$winner and ${result.alternatives}")
         assertEquals(bands.distinct(), bands, "${result.alternatives}")
+        if (winner.photoColors == 2) return
+        val twoColors = assertNotNull(result.alternatives.find { it.photoColors == 2 }, "${result.alternatives}")
         if (winner.photoColors >= 5) {
-            val twoColors = assertNotNull(result.alternatives.find { it.photoColors == 2 })
             assertTrue(twoColors.document.width >= 1.5 * winner.document.width, "$twoColors beside $winner")
         }
     }
 
+    /** 40 shaky lines: many points to say finely, two each once the shake is thinned away. */
     private fun scribble(): Im4Sketch {
         val random = Random(40)
         val builder = Im4SketchBuilder(320f, 320f)
+
+        fun at() = 10 + random.nextFloat() * 300
         repeat(40) {
+            val fromX = at()
+            val fromY = at()
+            val toX = at()
+            val toY = at()
             builder.beginStroke(0xff000000.toInt(), 3f)
-            var x = random.nextFloat() * 320
-            var y = random.nextFloat() * 320
-            repeat(30) {
-                builder.strokeTo(x, y)
-                x = (x + random.nextFloat() * 24 - 12).coerceIn(0f, 319f)
-                y = (y + random.nextFloat() * 24 - 12).coerceIn(0f, 319f)
+            for (i in 0..60) {
+                builder.strokeTo(
+                    fromX + (toX - fromX) * i / 60 + random.nextFloat() * 8 - 4,
+                    fromY + (toY - fromY) * i / 60 + random.nextFloat() * 8 - 4,
+                )
             }
             builder.endStroke()
         }
