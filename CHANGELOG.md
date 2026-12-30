@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Added
+
+- `Im4Encoding.elementBytes` says about how many bytes each sketch element takes.
+- `Im4EncodeSession.restart` starts an encode of an edited sketch that reuses the photo work, so
+  that its first result comes sooner.
+- `Im4Sketch.strokeShape` says which line, arrow, rectangle or ellipse a pen stroke nearly is,
+  as an `Im4StrokeShape`.
+
+### Changed
+
+- A bending pen stroke that is not closed is sent as a few curves that keep its corners, when
+  they cost about as little as the straight pieces did.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
