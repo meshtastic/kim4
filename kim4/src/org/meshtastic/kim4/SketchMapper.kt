@@ -33,8 +33,9 @@ private const val CURVE_POINTS = 4
 /** Curves may take this share more bits than the path they replace, unless a photo needs them. */
 private const val CURVE_SLACK_SHARE = 20
 
-/** Curves stay well under the 4096 figures the format allows a document. */
-private const val MAX_CURVE_FIGURES = 1024
+/** The figures the format allows a document, and the most any element but a smoothed stroke takes, an arrow's. */
+private const val MAX_FIGURES = 4096
+private const val MOST_ELEMENT_FIGURES = 3
 
 /** Keeps a box that ends at the edge of the sketch from counting as past it on a rounding error. */
 private const val INSIDE_SLACK = 1e-2f
@@ -159,7 +160,9 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         val bits = bitsOf(path, grid.width, grid.height)
         // A photo gets whatever the drawing leaves, so nothing is spent on looks then.
         val most = if (sketch.hasPhoto) bits else bits + bits / CURVE_SLACK_SHARE
-        val affordable = curveFigures + figures <= MAX_CURVE_FIGURES && bitsOf(curves, grid.width, grid.height) <= most
+        val affordable =
+            curveFigures + figures + MOST_ELEMENT_FIGURES * sketch.elementCount < MAX_FIGURES &&
+                bitsOf(curves, grid.width, grid.height) <= most
         if (affordable) curveFigures += figures
         return if (affordable) curves else path
     }

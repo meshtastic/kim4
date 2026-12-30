@@ -99,8 +99,10 @@ internal fun shapeOf(stroke: SketchElement.Stroke, side: Float): Im4StrokeShape?
     val thinned = thin(drawn, (SHAKE * raw.extent).toDouble())
     val length = thinned.zipWithNext(::apart).sum()
     if (length > LONGEST * raw.extent) return null
-    val trace = Trace(resample(drawn, 0f, raw.extent / SAMPLES))
-    return lineOf(trace, length) ?: arrowOf(trace) ?: closedOf(trace, side)
+    val gap = raw.extent / SAMPLES
+    // The points pile up where the pen rests, which must not count for more than the rest of the stroke.
+    val trace = Trace(resample(drawn, gap / 2, gap))
+    return lineOf(trace, length) ?: arrowOf(trace) ?: arrowOf(Trace(trace.points.asReversed())) ?: closedOf(trace, side)
 }
 
 private fun apart(a: SketchPoint, b: SketchPoint) = hypot(b.x - a.x, b.y - a.y)

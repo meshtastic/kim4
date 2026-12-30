@@ -98,6 +98,9 @@ internal fun curvesOf(
     grid: Grid,
     cell: (SketchPoint) -> RawPoint,
 ): RawFigure.Styled? {
+    // Checked first, as a far point would take a sample for each step of the way there.
+    val length = drawn.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
+    if (length > MAX_SAMPLES * MAX_GAP) return null
     val samples = resample(drawn, MIN_STEP, MAX_GAP)
     if (samples.size !in 2..MAX_SAMPLES) return null
     val turns = turnsOf(samples)

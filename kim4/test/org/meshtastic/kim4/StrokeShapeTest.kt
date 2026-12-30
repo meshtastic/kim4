@@ -51,6 +51,22 @@ class StrokeShapeTest {
     }
 
     @Test
+    fun anArrowDrawnHeadFirstStillPointsToItsHead() {
+        val shape = shapeOf(220 to 190, 260 to 160, 220 to 130, 260 to 160, 40 to 160)
+
+        assertShape(Im4StrokeShapeKind.Arrow, 40f, 160f, 260f, 160f, shape)
+    }
+
+    @Test
+    fun aPenThatRestsOnTheWayStillDrawsARectangle() {
+        val before = listOf(60.0 to 60.0, 110.0 to 68.0)
+        val after = listOf(160 to 60, 152 to 110, 160 to 160, 110 to 152, 60 to 160, 68 to 110, 60 to 60)
+        val points = before + List(200) { before.last() } + after.map { (x, y) -> x.toDouble() to y.toDouble() }
+
+        assertShape(Im4StrokeShapeKind.Rectangle, 60f, 60f, 160f, 160f, shapeOfPoints(points))
+    }
+
+    @Test
     fun aNearlyClosedBoxIsARectangle() {
         val shape = shapeOf(60 to 80, 260 to 80, 260 to 220, 60 to 220, 60 to 95)
 
