@@ -96,6 +96,7 @@ public final class org/meshtastic/kim4/Im4EncodeSession {
 	public final fun getResult ()Lorg/meshtastic/kim4/Im4EncodeResult;
 	public final fun isFinished ()Z
 	public final fun isRefined ()Z
+	public final fun restart (Lorg/meshtastic/kim4/Im4Sketch;)Lorg/meshtastic/kim4/Im4EncodeSession;
 }
 
 public final class org/meshtastic/kim4/Im4Encoder {
@@ -110,6 +111,7 @@ public final class org/meshtastic/kim4/Im4Encoding {
 	public final fun getBaseId ()I
 	public final fun getByteCount ()I
 	public final fun getDocument ()Lorg/meshtastic/kim4/Im4Document;
+	public final fun getElementBytes ()Ljava/util/List;
 	public final fun getLook ()Lorg/meshtastic/kim4/Im4Look;
 	public final fun getPhotoColors ()I
 	public final fun getSimplified ()Z
@@ -229,6 +231,7 @@ public final class org/meshtastic/kim4/Im4Sketch {
 	public final fun getHeight ()F
 	public final fun getWidth ()F
 	public final fun isEmpty ()Z
+	public final fun strokeShape (I)Lorg/meshtastic/kim4/Im4StrokeShape;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -255,6 +258,25 @@ public final class org/meshtastic/kim4/Im4SketchBuilder {
 
 public final class org/meshtastic/kim4/Im4SketchKt {
 	public static final fun im4Sketch (FFLkotlin/jvm/functions/Function1;)Lorg/meshtastic/kim4/Im4Sketch;
+}
+
+public final class org/meshtastic/kim4/Im4StrokeShape {
+	public final fun getEndX ()F
+	public final fun getEndY ()F
+	public final fun getKind ()Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public final fun getStartX ()F
+	public final fun getStartY ()F
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class org/meshtastic/kim4/Im4StrokeShapeKind : java/lang/Enum {
+	public static final field Arrow Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public static final field Ellipse Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public static final field Line Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public static final field Rectangle Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lorg/meshtastic/kim4/Im4StrokeShapeKind;
+	public static fun values ()[Lorg/meshtastic/kim4/Im4StrokeShapeKind;
 }
 
 public final class org/meshtastic/kim4/Im4Text : org/meshtastic/kim4/Im4Figure {

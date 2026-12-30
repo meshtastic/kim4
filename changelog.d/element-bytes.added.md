@@ -1,0 +1,1 @@
+- `Im4Encoding.elementBytes` says about how many bytes each sketch element takes.

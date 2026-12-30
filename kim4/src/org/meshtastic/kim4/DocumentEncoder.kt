@@ -69,12 +69,14 @@ private val DELTA_WIDTHS = 3..6
 
 /**
  * The bytes of the document. [raster] encodes the body of each raster layer. [texts] keeps the Im4Txt bits of each
- * string, so pass one map to every encode of the same texts.
+ * string, so pass one map to every encode of the same texts. [figureBits], one for each figure, takes the bits each
+ * styled figure was written in; figures that share a command split its bits.
  */
 internal fun RawDocument.encode(
     texts: MutableMap<String, BooleanArray> = mutableMapOf(),
+    figureBits: IntArray? = null,
     raster: (RawFigure.Raster) -> RasterBody,
-): ByteArray = Encoder(this, texts, raster).encode()
+): ByteArray = Encoder(this, texts, raster).encode(figureBits)
 
 /** How many bits [figure] takes written in full, without its style. Text is not measured. */
 internal fun bitsOf(figure: RawFigure.Styled, width: Int, height: Int): Int {
@@ -112,7 +114,7 @@ private class Encoder(
     private val yBits = bitLength(height + margin(height) * 2 - 1)
     private val scalarBits = maxOf(1, bitLength(maxOf(width, height) - 1))
 
-    fun encode(): ByteArray {
+    fun encode(figureBits: IntArray?): ByteArray {
         val out = BitWriter()
         header(out)
         val black = document.palette.indexOf(profile.blackEntry)
@@ -131,11 +133,20 @@ private class Encoder(
                     index++
                 }
 
-                is RawFigure.Styled -> index += styled(out, pen, figure, index)
+                is RawFigure.Styled -> {
+                    val start = out.length
+                    val covered = styled(out, pen, figure, index)
+                    if (figureBits != null) share(out.length - start, figureBits, index, covered)
+                    index += covered
+                }
             }
         }
         // END is four zero bits, so the padding of the last byte writes it wherever it fits in that byte.
         return out.toByteArray()
+    }
+
+    private fun share(bits: Int, into: IntArray, from: Int, count: Int) {
+        for (i in 0 until count) into[from + i] = bits / count + if (i < bits % count) 1 else 0
     }
 
     fun fullBits(figure: RawFigure.Styled): Int =

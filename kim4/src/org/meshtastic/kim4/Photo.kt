@@ -69,12 +69,20 @@ internal class PhotoRaster(
         get() = score.structure
 }
 
+/** The resampled images and palettes of a [PhotoSource]. Neither the maps nor their arrays are written again. */
+internal class PhotoCache(val images: Map<Pair<Int, Int>, DoubleArray>, val palettes: Map<List<Any>, IntArray>)
+
 /**
  * The photo of one encode. It keeps the photo resampled to each size asked for, and each palette.
  *
- * [reference] is the size cells are scored at.
+ * [reference] is the size cells are scored at. [cache] is from a source of the same photo, background and reference.
  */
-internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, private val reference: Grid) {
+internal class PhotoSource(
+    private val photo: SketchPhoto,
+    backgroundArgb: Int,
+    private val reference: Grid,
+    cache: PhotoCache? = null,
+) {
     // A transparent background has no color to blend with, so white stands in.
     private val background = if (paints(backgroundArgb)) backgroundArgb else -1
 
@@ -83,8 +91,8 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
     private val right = photo.right.toDouble() * photo.image.keptWidth / photo.image.width
     private val top = photo.top.toDouble() * photo.image.keptHeight / photo.image.height
     private val bottom = photo.bottom.toDouble() * photo.image.keptHeight / photo.image.height
-    private val images = mutableMapOf<Pair<Int, Int>, DoubleArray>()
-    private val palettes = mutableMapOf<List<Any>, IntArray>()
+    private val images: MutableMap<Pair<Int, Int>, DoubleArray> = cache?.images.orEmpty().toMutableMap()
+    private val palettes: MutableMap<List<Any>, IntArray> = cache?.palettes.orEmpty().toMutableMap()
     private val scorer by lazy {
         PhotoScore(image(reference.width, reference.height), reference.width, reference.height)
     }
@@ -111,6 +119,9 @@ internal class PhotoSource(private val photo: SketchPhoto, backgroundArgb: Int, 
         }
         colors.take(MAX_COLORS).toIntArray()
     }
+
+    /** A snapshot for a later source. */
+    fun cache(): PhotoCache = PhotoCache(images.toMap(), palettes.toMap())
 
     /** How many of [flatColors] are among [entries]. */
     fun flatColorsIn(entries: IntArray): Int = flatColors.count { shows(entries, it) }
