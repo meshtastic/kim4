@@ -62,6 +62,19 @@ final enum class org.meshtastic.kim4/Im4Look : kotlin/Enum<org.meshtastic.kim4/I
     final fun values(): kotlin/Array<org.meshtastic.kim4/Im4Look> // org.meshtastic.kim4/Im4Look.values|values#static(){}[0]
 }
 
+final enum class org.meshtastic.kim4/Im4StrokeShapeKind : kotlin/Enum<org.meshtastic.kim4/Im4StrokeShapeKind> { // org.meshtastic.kim4/Im4StrokeShapeKind|null[0]
+    enum entry Arrow // org.meshtastic.kim4/Im4StrokeShapeKind.Arrow|null[0]
+    enum entry Ellipse // org.meshtastic.kim4/Im4StrokeShapeKind.Ellipse|null[0]
+    enum entry Line // org.meshtastic.kim4/Im4StrokeShapeKind.Line|null[0]
+    enum entry Rectangle // org.meshtastic.kim4/Im4StrokeShapeKind.Rectangle|null[0]
+
+    final val entries // org.meshtastic.kim4/Im4StrokeShapeKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<org.meshtastic.kim4/Im4StrokeShapeKind> // org.meshtastic.kim4/Im4StrokeShapeKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): org.meshtastic.kim4/Im4StrokeShapeKind // org.meshtastic.kim4/Im4StrokeShapeKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<org.meshtastic.kim4/Im4StrokeShapeKind> // org.meshtastic.kim4/Im4StrokeShapeKind.values|values#static(){}[0]
+}
+
 abstract interface org.meshtastic.kim4/Im4PathSink { // org.meshtastic.kim4/Im4PathSink|null[0]
     abstract fun close() // org.meshtastic.kim4/Im4PathSink.close|close(){}[0]
     abstract fun cubicTo(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4PathSink.cubicTo|cubicTo(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float){}[0]
@@ -198,6 +211,7 @@ final class org.meshtastic.kim4/Im4EncodeSession { // org.meshtastic.kim4/Im4Enc
 
     final fun advance(): kotlin/Boolean // org.meshtastic.kim4/Im4EncodeSession.advance|advance(){}[0]
     final fun cancel() // org.meshtastic.kim4/Im4EncodeSession.cancel|cancel(){}[0]
+    final fun restart(org.meshtastic.kim4/Im4Sketch): org.meshtastic.kim4/Im4EncodeSession // org.meshtastic.kim4/Im4EncodeSession.restart|restart(org.meshtastic.kim4.Im4Sketch){}[0]
 }
 
 final class org.meshtastic.kim4/Im4Encoding { // org.meshtastic.kim4/Im4Encoding|null[0]
@@ -207,6 +221,8 @@ final class org.meshtastic.kim4/Im4Encoding { // org.meshtastic.kim4/Im4Encoding
         final fun <get-byteCount>(): kotlin/Int // org.meshtastic.kim4/Im4Encoding.byteCount.<get-byteCount>|<get-byteCount>(){}[0]
     final val document // org.meshtastic.kim4/Im4Encoding.document|{}document[0]
         final fun <get-document>(): org.meshtastic.kim4/Im4Document // org.meshtastic.kim4/Im4Encoding.document.<get-document>|<get-document>(){}[0]
+    final val elementBytes // org.meshtastic.kim4/Im4Encoding.elementBytes|{}elementBytes[0]
+        final fun <get-elementBytes>(): kotlin.collections/List<kotlin/Int> // org.meshtastic.kim4/Im4Encoding.elementBytes.<get-elementBytes>|<get-elementBytes>(){}[0]
     final val look // org.meshtastic.kim4/Im4Encoding.look|{}look[0]
         final fun <get-look>(): org.meshtastic.kim4/Im4Look? // org.meshtastic.kim4/Im4Encoding.look.<get-look>|<get-look>(){}[0]
     final val photoColors // org.meshtastic.kim4/Im4Encoding.photoColors|{}photoColors[0]
@@ -287,6 +303,7 @@ final class org.meshtastic.kim4/Im4Sketch { // org.meshtastic.kim4/Im4Sketch|nul
 
     final fun boundsOf(kotlin/Int): org.meshtastic.kim4/Im4Bounds // org.meshtastic.kim4/Im4Sketch.boundsOf|boundsOf(kotlin.Int){}[0]
     final fun elementAt(kotlin/Float, kotlin/Float, kotlin/Float): kotlin/Int // org.meshtastic.kim4/Im4Sketch.elementAt|elementAt(kotlin.Float;kotlin.Float;kotlin.Float){}[0]
+    final fun strokeShape(kotlin/Int): org.meshtastic.kim4/Im4StrokeShape? // org.meshtastic.kim4/Im4Sketch.strokeShape|strokeShape(kotlin.Int){}[0]
     final fun toString(): kotlin/String // org.meshtastic.kim4/Im4Sketch.toString|toString(){}[0]
 }
 
@@ -312,6 +329,21 @@ final class org.meshtastic.kim4/Im4SketchBuilder { // org.meshtastic.kim4/Im4Ske
     final fun strokeTo(kotlin/Float, kotlin/Float) // org.meshtastic.kim4/Im4SketchBuilder.strokeTo|strokeTo(kotlin.Float;kotlin.Float){}[0]
     final fun text(kotlin/String, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int) // org.meshtastic.kim4/Im4SketchBuilder.text|text(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int){}[0]
     final fun text(kotlin/String, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Int, kotlin/Int, kotlin/Float, org.meshtastic.kim4/Im4Align) // org.meshtastic.kim4/Im4SketchBuilder.text|text(kotlin.String;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Int;kotlin.Int;kotlin.Float;org.meshtastic.kim4.Im4Align){}[0]
+}
+
+final class org.meshtastic.kim4/Im4StrokeShape { // org.meshtastic.kim4/Im4StrokeShape|null[0]
+    final val endX // org.meshtastic.kim4/Im4StrokeShape.endX|{}endX[0]
+        final fun <get-endX>(): kotlin/Float // org.meshtastic.kim4/Im4StrokeShape.endX.<get-endX>|<get-endX>(){}[0]
+    final val endY // org.meshtastic.kim4/Im4StrokeShape.endY|{}endY[0]
+        final fun <get-endY>(): kotlin/Float // org.meshtastic.kim4/Im4StrokeShape.endY.<get-endY>|<get-endY>(){}[0]
+    final val kind // org.meshtastic.kim4/Im4StrokeShape.kind|{}kind[0]
+        final fun <get-kind>(): org.meshtastic.kim4/Im4StrokeShapeKind // org.meshtastic.kim4/Im4StrokeShape.kind.<get-kind>|<get-kind>(){}[0]
+    final val startX // org.meshtastic.kim4/Im4StrokeShape.startX|{}startX[0]
+        final fun <get-startX>(): kotlin/Float // org.meshtastic.kim4/Im4StrokeShape.startX.<get-startX>|<get-startX>(){}[0]
+    final val startY // org.meshtastic.kim4/Im4StrokeShape.startY|{}startY[0]
+        final fun <get-startY>(): kotlin/Float // org.meshtastic.kim4/Im4StrokeShape.startY.<get-startY>|<get-startY>(){}[0]
+
+    final fun toString(): kotlin/String // org.meshtastic.kim4/Im4StrokeShape.toString|toString(){}[0]
 }
 
 final class org.meshtastic.kim4/Im4Text : org.meshtastic.kim4/Im4Figure { // org.meshtastic.kim4/Im4Text|null[0]

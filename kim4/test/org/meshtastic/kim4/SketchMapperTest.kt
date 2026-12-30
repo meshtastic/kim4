@@ -21,6 +21,7 @@ package org.meshtastic.kim4
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -181,9 +182,47 @@ class SketchMapperTest {
                 x to y
             }
         for ((x, y) in arc) assertTrue(curve.minOf { hypot(it.first - x, it.second - y) } <= 1.0, "$x, $y")
+    }
 
+    @Test
+    fun anSCurveBecomesWavesThatMeetWithoutAKink() {
         val bend = List(60) { 4 + it.toDouble() to 32 + 12 * sin(it * 2 * PI / 59) }
-        assertTrue(stroke(bend) is RawFigure.Path)
+        val waves = (stroke(bend) as RawFigure.Group).figures.map { it as RawFigure.Wave }
+
+        assertTrue(waves.size in 2..3, waves.toString())
+        for ((first, second) in waves.zipWithNext()) {
+            assertEquals(first.end, second.start)
+            val turn = heading(second, atStart = true) - heading(first, atStart = false)
+            assertTrue(abs(atan2(sin(turn), cos(turn))) <= PI / 5, waves.toString())
+        }
+    }
+
+    @Test
+    fun curvesMeetAtACornerOfTheStroke() {
+        val arches = List(61) { 4 + it * 56.0 / 60 to 40 - 14 * abs(sin(it * PI / 30)) }
+        val waves = (stroke(arches) as RawFigure.Group).figures.map { it as RawFigure.Wave }
+
+        assertEquals(2, waves.size, waves.toString())
+        assertClose(32, waves[0].end.x)
+        assertClose(40, waves[0].end.y)
+    }
+
+    @Test
+    fun aThickStrokeIsOnePieceWhereItTurnsSharply() {
+        val zigzag = List(61) { 4 + it * 56.0 / 60 to 20 + 20 * abs((it / 15.0) % 2 - 1) + 0.6 * sin(it * 2.0) }
+        val arches = List(61) { 4 + it * 56.0 / 60 to 40 - 14 * abs(sin(it * PI / 30)) }
+
+        val lines = stroke(zigzag, width = 6f) as RawFigure.Path
+        assertTrue(lines.points.size in 5..6, lines.toString())
+        assertTrue(stroke(arches, width = 6f) is RawFigure.Path)
+    }
+
+    /** The direction a wave leaves its start or reaches its end in, in radians. */
+    private fun heading(wave: RawFigure.Wave, atStart: Boolean): Double {
+        val dx = (wave.end.x - wave.start.x).toDouble()
+        val dy = (wave.end.y - wave.start.y).toDouble()
+        val off = 2 * wave.depth / hypot(dx, dy) * if (atStart) 1 else -1
+        return atan2(dy / 2 + dx * off, dx / 2 - dy * off)
     }
 
     @Test
@@ -236,8 +275,8 @@ class SketchMapperTest {
     private fun strokes(document: RawDocument) =
         document.resolve(ByteArray(0)).figures.filterIsInstance<Im4Shape>().map { it.strokeArgb }
 
-    private fun stroke(points: List<Pair<Double, Double>>): RawFigure = mapped {
-        beginStroke(BLACK, 1f)
+    private fun stroke(points: List<Pair<Double, Double>>, width: Float = 1f): RawFigure = mapped {
+        beginStroke(BLACK, width)
         for ((x, y) in points) strokeTo(x.toFloat(), y.toFloat())
         endStroke()
     }.figures.single()

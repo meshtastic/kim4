@@ -38,6 +38,12 @@ private const val PHOTO_EPSILON = 0.75
 private const val FIRST_LAMBDA = 0.006
 private const val MAX_COLORS = 16
 private const val TINY = 1e-9
+
+/** How many sizes under the previous winner's an edited sketch is tried at before the search starts over. */
+private const val WARM_WALK = 8
+
+/** The most raster bodies kept, which bounds what a chain of edits holds on to. */
+private const val MAX_BODIES = 256
 private val FIRST_COLORS = listOf(4, 8)
 private val LAMBDAS = listOf(0.0, 0.002, 0.006, 0.015, 0.03)
 private val AUTO_COLORS = listOf(2, 3, 4, 5, 6, 8, 12, 16)
@@ -54,15 +60,42 @@ private val LADDER =
 /** One way to quantize the photo. [own] takes the [colors] colors of flat art themselves as the palette. */
 internal data class Candidate(val colors: Int, val lambda: Double, val own: Boolean = false)
 
-/** Everything a raster body depends on. */
-private data class BodyKey(
-    val width: Int,
-    val height: Int,
-    val profile: Profile,
-    val quick: Boolean,
-    val transparent: Int?,
-    val pixels: List<Int>,
-)
+/** Everything a raster body depends on. [pixels] is never written. */
+internal class BodyKey(
+    private val width: Int,
+    private val height: Int,
+    private val profile: Profile,
+    private val quick: Boolean,
+    private val transparent: Int?,
+    private val pixels: IntArray,
+) {
+    private val hash = listOf(width, height, profile, quick, transparent, pixels.contentHashCode()).hashCode()
+
+    override fun equals(other: Any?): Boolean = other is BodyKey && hash == other.hash && width == other.width &&
+        height == other.height && profile == other.profile && quick == other.quick &&
+        transparent == other.transparent && pixels.contentEquals(other.pixels)
+
+    override fun hashCode(): Int = hash
+}
+
+/** A pick to try first after an edit. */
+internal class Winner(val candidate: Candidate, val size: Int, val quick: Boolean)
+
+/**
+ * What a photo search leaves for the one after an edit. Nothing in it is written again, as the search it came from may
+ * still be in a step on another thread.
+ */
+internal class PhotoMemo(
+    private val sketch: Im4Sketch,
+    val look: Im4Look,
+    val cache: PhotoCache,
+    val bodies: Map<BodyKey, RasterBody>,
+    val winner: Winner?,
+) {
+    /** Whether [other] differs from the sketch searched only in what is drawn. */
+    fun isFor(other: Im4Sketch): Boolean = other.photo == sketch.photo &&
+        other.backgroundArgb == sketch.backgroundArgb && other.width == sketch.width && other.height == sketch.height
+}
 
 /** A candidate at the largest size found to fit. */
 private class Found(
@@ -73,7 +106,10 @@ private class Found(
     val structure: Double,
     /** The entries its cells have. */
     val colors: IntArray,
-)
+    private val quick: Boolean,
+) {
+    fun asWinner() = Winner(candidate, size, quick)
+}
 
 /**
  * The search behind an [Im4EncodeSession]. Each [advance] runs [steps] to its next pause, with at most one attempt at
@@ -81,8 +117,9 @@ private class Found(
  */
 internal class Fitter(
     private val sketch: Im4Sketch,
-    private val options: Im4EncodeOptions,
+    val options: Im4EncodeOptions,
     private val only: List<Candidate>? = null,
+    previous: PhotoMemo? = null,
 ) {
     var result: Im4EncodeResult = Im4EncodeResult.Pending()
         private set
@@ -104,9 +141,22 @@ internal class Fitter(
     private var closest: Im4Encoding? = null
     private var published = emptyList<Im4Encoding>()
 
+    /** The only state another thread reads, through [restarted]. */
+    @Volatile
+    private var memo: PhotoMemo? = previous?.takeIf { it.isFor(sketch) }
+
+    /** Whether a previous winner stands as the result, which only the end of the search replaces. */
+    private var isWarm = false
+    private var winner: Winner? = memo?.winner
+    private var photoSearch: PhotoSearch? = null
+
     /** The raster bodies written so far: candidates that differ in smoothing often give the same cells. */
-    private val bodies = mutableMapOf<BodyKey, RasterBody>()
+    private val bodies: MutableMap<BodyKey, RasterBody> = memo?.bodies.orEmpty().toMutableMap()
     private val texts = mutableMapOf<String, BooleanArray>()
+    private val curves: CurveCache = mutableMapOf()
+
+    /** Which elements have a figure on each grid tried. */
+    private val drawn = mutableMapOf<Triple<Int, Int, Double>, List<Boolean>>()
 
     private val steps =
         iterator {
@@ -118,16 +168,21 @@ internal class Fitter(
         if (isFinished) return false
         changed = false
         if (steps.hasNext()) steps.next()
+        photoSearch?.let { memo = PhotoMemo(sketch, it.look, it.source.cache(), bodies.toMap(), winner) }
         return changed
     }
+
+    /** A search of [sketch], an edit of this one's, that reuses what it can. Safe from any thread. */
+    fun restarted(sketch: Im4Sketch): Fitter = Fitter(sketch, options, only, memo)
 
     fun cancel() {
         cancelled = true
     }
 
     /** Makes [encodings], the winner first, the result, unless it already is or the session was cancelled. */
-    private fun publish(encodings: List<Im4Encoding>) {
+    private fun publish(encodings: List<Im4Encoding>, best: Winner? = null) {
         val distinct = encodings.distinctBy { it.toByteArray().asList() }
+        if (best != null) winner = best
         if (cancelled || distinct == published) return
         published = distinct
         result = Im4EncodeResult.Encoded(distinct.first(), distinct.drop(1))
@@ -149,23 +204,45 @@ internal class Fitter(
         simplified: Boolean,
         look: Im4Look?,
     ): Im4Encoding? {
-        val raw = sketch.toDocument(grid, photo, overBase = options.base != null)
-        val bytes =
-            raw.encode(texts) {
-                val key = BodyKey(it.width, it.height, raw.profile, quick, it.transparent, it.pixels.asList())
-                bodies.getOrPut(key) {
-                    encodeRaster(it.width, it.height, it.pixels, raw.profile, quick, { cancelled }, it.transparent)
-                }
-            }
+        val raw = sketch.toDocument(grid, photo, overBase = options.base != null, curves)
+        val figureBits = IntArray(raw.figures.size)
+        val bytes = raw.encode(texts, figureBits) { body(it, raw.profile, quick) }
         val fits = bytes.size <= options.maxBytes
         val smallest = closest
         if (!fits && smallest != null && smallest.byteCount <= bytes.size) return null
         val document = Im4.decode(bytes).documentOrNull ?: return null
         val baseId = options.base?.baseId ?: 0
-        val encoding = Im4Encoding(bytes, document, photo?.colors ?: 0, simplified, baseId, look)
+        val elementBytes = elementBytes(grid, raw, figureBits)
+        val encoding = Im4Encoding(bytes, document, photo?.colors ?: 0, simplified, baseId, look, elementBytes)
         if (fits) return encoding
         closest = encoding
         return null
+    }
+
+    private fun body(layer: RawFigure.Raster, profile: Profile, quick: Boolean): RasterBody {
+        val key = BodyKey(layer.width, layer.height, profile, quick, layer.transparent, layer.pixels)
+        bodies[key]?.let { return it }
+        val body =
+            encodeRaster(layer.width, layer.height, layer.pixels, profile, quick, { cancelled }, layer.transparent)
+        // A cancelled encode stops at the best it has, which a later search must not take for the whole answer.
+        if (!cancelled) {
+            if (bodies.size >= MAX_BODIES) bodies.remove(bodies.keys.first())
+            bodies[key] = body
+        }
+        return body
+    }
+
+    /** The bytes of [figureBits] by element: the drawn elements have one figure each, after any raster. */
+    private fun elementBytes(grid: Grid, raw: RawDocument, figureBits: IntArray): List<Int> {
+        var next = raw.figures.count { it is RawFigure.Raster }
+        return drawnOn(grid).map { if (it) (figureBits[next++] + Byte.SIZE_BITS - 1) / Byte.SIZE_BITS else 0 }
+    }
+
+    private fun drawnOn(grid: Grid): List<Boolean> = drawn.getOrPut(Triple(grid.width, grid.height, grid.epsilon)) {
+        sketch.elements.map { element ->
+            val alone = Im4Sketch(sketch.width, sketch.height, sketch.backgroundArgb, null, listOf(element))
+            alone.toDocument(grid, null, overBase = true, curves = null).figures.isNotEmpty()
+        }
     }
 
     private suspend fun SequenceScope<Unit>.drawing() {
@@ -194,7 +271,11 @@ internal class Fitter(
 
     private suspend fun SequenceScope<Unit>.photo(photo: SketchPhoto) {
         val reference = gridFor(REFERENCE_SIDE, sketch.width, sketch.height, PHOTO_EPSILON)
-        val search = PhotoSearch(PhotoSource(photo, sketch.backgroundArgb, reference))
+        val previous = memo
+        val source = PhotoSource(photo, sketch.backgroundArgb, reference, previous?.cache)
+        val search = PhotoSearch(source, previous?.look)
+        photoSearch = search
+        previous?.winner?.let { warmStart(search, it) }
         with(search) {
             quick()
             isSearched = true
@@ -203,9 +284,29 @@ internal class Fitter(
         isRefined = true
     }
 
-    private inner class PhotoSearch(private val source: PhotoSource) {
-        private val look =
-            when {
+    /** Publishes the previous winner at its size, or at the largest of a few below it that the edit still fits. */
+    private suspend fun SequenceScope<Unit>.warmStart(search: PhotoSearch, previous: Winner) {
+        var size = previous.size
+        var quick = previous.quick
+        val smallest = maxOf(MIN_SIDE, size - WARM_WALK)
+        while (!isWarm && size >= smallest) {
+            val raster = search.raster(previous.candidate, size)
+            val encoding = attempt(search.grid(size), raster, quick, simplified = false, search.look)
+            if (encoding != null) {
+                publish(listOf(encoding), Winner(previous.candidate, size, quick))
+                isWarm = true
+            }
+            size--
+            quick = true
+            yield(Unit)
+        }
+        // The search must end where a new one would, so these attempts leave no closest behind.
+        closest = null
+    }
+
+    private inner class PhotoSearch(val source: PhotoSource, knownLook: Im4Look?) {
+        val look =
+            knownLook ?: when {
                 options.look != Im4Look.Automatic -> options.look
                 source.isBitonal() -> Im4Look.LineArt
                 source.isGraphic(grid(DETECT_SIDE).width, grid(DETECT_SIDE).height) -> Im4Look.Graphic
@@ -234,9 +335,9 @@ internal class Fitter(
         /** Whether a candidate has shown the photo to be flat art, and large. */
         private var isFlat = false
 
-        private fun grid(size: Int) = gridFor(size, sketch.width, sketch.height, PHOTO_EPSILON)
+        fun grid(size: Int) = gridFor(size, sketch.width, sketch.height, PHOTO_EPSILON)
 
-        private fun raster(candidate: Candidate, size: Int): PhotoRaster {
+        fun raster(candidate: Candidate, size: Int): PhotoRaster {
             val grid = grid(size)
             return source.raster(grid.width, grid.height, candidate.colors, candidate.lambda, look, candidate.own)
         }
@@ -295,7 +396,7 @@ internal class Fitter(
                 val size = search.next()
                 val raster = raster(candidate, size)
                 val encoding = attempt(grid(size), raster, quick = true, simplified = false, look)
-                if (encoding != null) best = found(candidate, size, encoding, raster)
+                if (encoding != null) best = found(candidate, size, encoding, raster, quick = true)
                 search.record(encoding != null)
                 if (search.isDone) break
                 yield(Unit)
@@ -331,8 +432,16 @@ internal class Fitter(
             )
         }
 
-        private fun found(candidate: Candidate, size: Int, encoding: Im4Encoding, raster: PhotoRaster) =
-            Found(candidate, size, encoding, raster.error, raster.structure, raster.entries.toSet().toIntArray())
+        private fun found(candidate: Candidate, size: Int, encoding: Im4Encoding, raster: PhotoRaster, quick: Boolean) =
+            Found(
+                candidate,
+                size,
+                encoding,
+                raster.error,
+                raster.structure,
+                raster.entries.toSet().toIntArray(),
+                quick,
+            )
 
         private fun band(found: Found) = BANDS.indexOfFirst { found.encoding.photoColors <= it }
 
@@ -351,10 +460,13 @@ internal class Fitter(
             }
         }
 
+        private fun show(picks: List<Found>) = publish(picks.map { it.encoding }, picks.first().asWinner())
+
         private fun publishBest() {
+            if (isWarm) return
             val picks = picks(found)
             // While the search runs, only a new winner is news.
-            if (picks.first().encoding !== published.firstOrNull()) publish(picks.map { it.encoding })
+            if (picks.first().encoding !== published.firstOrNull()) show(picks)
         }
 
         /**
@@ -364,7 +476,7 @@ internal class Fitter(
         suspend fun SequenceScope<Unit>.refine() {
             if (found.isEmpty()) return
             val picks = picks(found)
-            publish(picks.map { it.encoding })
+            if (!isWarm) show(picks)
             val refined = mutableListOf<Found>()
             for (pick in picks) {
                 // The quick encoding stands until the thorough one of the same cells replaces it.
@@ -375,13 +487,13 @@ internal class Fitter(
                     yield(Unit)
                     val raster = raster(pick.candidate, size)
                     val encoding = attempt(grid(size), raster, quick = false, simplified = false, look) ?: break
-                    val entry = found(pick.candidate, size, encoding, raster)
+                    val entry = found(pick.candidate, size, encoding, raster, quick = false)
                     if (size == pick.size) atStart = entry else refined += entry
                     size++
                 }
                 refined += atStart
             }
-            publish(picks(refined, found + refined).map { it.encoding })
+            show(picks(refined, found + refined))
         }
     }
 

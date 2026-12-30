@@ -67,6 +67,15 @@ A packet holds less than the field's 230 bytes, and how much less depends on how
 `Im4PacketBudget.maxIm4Bytes` gives the figure. It needs `@OptIn(ExperimentalIm4Api::class)`,
 like the other parts that follow protobufs that aren't final.
 
+## Pen strokes
+
+Pass every point of a stroke. The encoder thins them, and sends an open stroke that bends
+as curves when that costs about as little, keeping its corners.
+
+`sketch.strokeShape(index)` says which line, arrow, rectangle or ellipse a stroke nearly is,
+or null, so an app can swap a shaky stroke for the shape. Its start and end go straight to
+the builder's `line`, `arrow`, `rectangle` or `ellipse`.
+
 ## Draw it
 
 An `Im4Document` has a size in cells, a background color and a flat list of figures to

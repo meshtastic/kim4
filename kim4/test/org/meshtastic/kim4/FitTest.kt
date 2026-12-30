@@ -342,6 +342,70 @@ class FitTest {
     }
 
     @Test
+    fun aRestartedSessionShowsSoonerAndEndsWhereAFreshFitDoes() {
+        val photo = Im4Photo(picture(5, 96).copyOf(96 * 24), 96, 24)
+        fun sketch(left: Float, cropRight: Float) = im4Sketch(96f, 24f) {
+            photo(photo)
+            photoCrop(0f, 0f, cropRight, 24f)
+            rectangle(left, 4f, left + 20f, 20f, 0xff000000.toInt(), 0, 2f)
+        }
+        val options = Im4EncodeOptionsBuilder(217).apply { photoColors(8) }.build()
+
+        fun stepsToFirst(session: Im4EncodeSession): Int {
+            var steps = 1
+            while (!session.advance()) steps++
+            return steps
+        }
+
+        fun assertEndsAsFit(session: Im4EncodeSession, sketch: Im4Sketch) {
+            while (!session.isFinished) session.advance()
+            val expected = encodings(Im4Encoder.fit(sketch, options))
+            val actual = encodings(session.result)
+            assertEquals(expected.size, actual.size)
+            for (i in expected.indices) assertContentEquals(expected[i].toByteArray(), actual[i].toByteArray())
+        }
+        val old = Im4Encoder.start(sketch(10f, 96f), options)
+        while (!old.isFinished) old.advance()
+
+        val moved = sketch(40f, 96f)
+        val restarted = old.restart(moved)
+        val warm = stepsToFirst(restarted)
+        val cold = stepsToFirst(Im4Encoder.start(moved, options))
+
+        assertTrue(old.isFinished)
+        assertTrue(warm < cold, "$warm steps after restart, $cold from the start")
+        assertEndsAsFit(restarted, moved)
+        // Another crop is other cells, so nothing kept from the last one may be used.
+        val cropped = sketch(40f, 48f)
+        assertEndsAsFit(restarted.restart(cropped), cropped)
+    }
+
+    @Test
+    fun elementBytesFollowTheirElementsThroughFoldedFigures() {
+        val black = 0xff000000.toInt()
+        val sketch = im4Sketch(96f, 96f) {
+            line(0f, 0f, 90f, 40f, 0, 2f)
+            dot(10f, 80f, black, 4f)
+            dot(20f, 80f, black, 4f)
+            dot(30f, 80f, black, 4f)
+            arrow(10f, 10f, 60f, 60f, black, 2f)
+            beginStroke(black, 2f)
+            for (i in 0..20) strokeTo(4f * i, if (i % 2 == 0) 30f else 70f)
+            endStroke()
+        }
+
+        val encoding = assertIs<Im4EncodeResult.Encoded>(Im4Encoder.fit(sketch, 217)).encoding
+        val bytes = encoding.elementBytes
+
+        assertEquals(sketch.elementCount, bytes.size)
+        assertEquals(0, bytes.first())
+        assertTrue(bytes.drop(1).all { it > 0 }, "$bytes")
+        assertEquals(bytes.lastIndex, bytes.indices.maxBy { bytes[it] }, "$bytes")
+        // All but a header of a few bytes, and no more than the rounding adds.
+        assertTrue(bytes.sum() in encoding.byteCount - 5..encoding.byteCount + bytes.size, "$bytes of $encoding")
+    }
+
+    @Test
     fun aCancelledSessionKeepsItsResult() {
         val session = Im4Encoder.start(photoSketch(picture(1, 48), 48, 48), Im4EncodeOptionsBuilder(217).build())
         while (!session.advance()) assertFalse(session.isFinished)

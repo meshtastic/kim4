@@ -124,8 +124,7 @@ public object Im4Encoder {
      */
     @JvmStatic
     public fun start(sketch: Im4Sketch, options: Im4EncodeOptions): Im4EncodeSession {
-        require(!sketch.isEmpty) { "The sketch is empty" }
-        require(!sketch.hasPhoto || !options.hasBase) { "A sketch with a photo cannot have a base" }
+        requireEncodable(sketch, options)
         return Im4EncodeSession(Fitter(sketch, options))
     }
 
@@ -151,12 +150,17 @@ public object Im4Encoder {
         fit(sketch, Im4EncodeOptionsBuilder(maxBytes).build())
 }
 
+private fun requireEncodable(sketch: Im4Sketch, options: Im4EncodeOptions) {
+    require(!sketch.isEmpty) { "The sketch is empty" }
+    require(!sketch.hasPhoto || !options.hasBase) { "A sketch with a photo cannot have a base" }
+}
+
 /**
  * One encode in progress. Call [advance] in a loop off the main thread, and show [result] whenever it returns true:
  * the first result arrives quickly and later ones are better. Read [isRefined] after the loop too, since a step can
  * set it without changing [result]. Stop calling to abandon the encode, or call [cancel] from another thread.
  *
- * Use it from one thread at a time; only [cancel] is safe from any thread.
+ * Use it from one thread at a time; only [cancel] and [restart] are safe from any thread.
  */
 public class Im4EncodeSession internal constructor(private val fitter: Fitter) {
     /** The best result so far. [Im4EncodeResult.Pending] until the first step that produces one. */
@@ -180,6 +184,21 @@ public class Im4EncodeSession internal constructor(private val fitter: Fitter) {
     /** Makes the next [advance] finish the session. Safe from any thread, and safe to call twice. */
     public fun cancel() {
         fitter.cancel()
+    }
+
+    /**
+     * Cancels this session and starts one for [sketch], an edit of its sketch, with the same options. When the photo,
+     * its crop and adjustments, the background and the sketch's size are unchanged, the new session reuses the work
+     * done on them and tries the previous winner first, so that its first result comes sooner. It ends with what
+     * [Im4Encoder.fit] would return. Do not call [advance] on this session afterwards; a step already running on
+     * another thread is harmless.
+     *
+     * @throws IllegalArgumentException as [Im4Encoder.start] does, and then this session goes on.
+     */
+    public fun restart(sketch: Im4Sketch): Im4EncodeSession {
+        requireEncodable(sketch, fitter.options)
+        fitter.cancel()
+        return Im4EncodeSession(fitter.restarted(sketch))
     }
 }
 
@@ -235,6 +254,12 @@ public class Im4Encoding internal constructor(
     public val baseId: Int,
     /** The look the photo was made with, never [Im4Look.Automatic], or null without a photo. */
     public val look: Im4Look?,
+    /**
+     * About how many bytes each element of the sketch takes, by element index, 0 for one that draws nothing. The photo
+     * and the header are not counted. Each is rounded up, and an element may be written as a repeat of another or
+     * share a command with its neighbors, so removing it can save more or less than this.
+     */
+    public val elementBytes: List<Int>,
 ) {
     /** How many bytes it takes. */
     public val byteCount: Int

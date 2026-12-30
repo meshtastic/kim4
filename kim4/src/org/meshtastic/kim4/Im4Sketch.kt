@@ -78,6 +78,15 @@ public class Im4Sketch internal constructor(
     }
 
     /**
+     * The line, arrow, rectangle or ellipse that element [index] nearly is, when it is a pen stroke that is clearly
+     * one. Null for any other stroke, and for an element that is no stroke.
+     *
+     * @throws IndexOutOfBoundsException when the sketch has no element [index].
+     */
+    public fun strokeShape(index: Int): Im4StrokeShape? =
+        (elements[index] as? SketchElement.Stroke)?.let { shapeOf(it, max(width, height)) }
+
+    /**
      * The smallest rectangle around element [index], stroke width included. A text's box is as wide as it may run,
      * and its height is an estimate, since kim4 has no font to measure with.
      *

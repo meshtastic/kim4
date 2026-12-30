@@ -19,7 +19,6 @@
 
 package org.meshtastic.kim4
 
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -28,11 +27,15 @@ import kotlin.math.roundToInt
 
 private const val MAX_SIDE = 256
 
-/** How many straight pieces stand for a curve when its distance from a stroke is measured. */
-private const val CURVE_STEPS = 64
+/** The fewest points of a thinned stroke that curves may replace. */
+private const val CURVE_POINTS = 4
 
-/** The fewest points of a thinned stroke that a wave may replace. */
-private const val WAVE_POINTS = 4
+/** Curves may take this share more bits than the path they replace, unless a photo needs them. */
+private const val CURVE_SLACK_SHARE = 20
+
+/** The figures the format allows a document, and the most any element but a smoothed stroke takes, an arrow's. */
+private const val MAX_FIGURES = 4096
+private const val MOST_ELEMENT_FIGURES = 3
 
 /** Keeps a box that ends at the edge of the sketch from counting as past it on a rounding error. */
 private const val INSIDE_SLACK = 1e-2f
@@ -52,17 +55,22 @@ internal fun gridFor(longSide: Int, width: Float, height: Float, epsilon: Double
  * [overBase] leaves the background unpainted. [RawDocument.contentBits] is 0, as nothing is encoded yet.
  *
  * The profile is `mono` when every color is black or white, `grayscale16` when every color is one of its grays, and
- * rgb4096 otherwise.
+ * rgb4096 otherwise. Pass one [curves] to every call for the same sketch, or null to leave its strokes unsmoothed.
  */
-internal fun Im4Sketch.toDocument(grid: Grid, photo: PhotoRaster?, overBase: Boolean): RawDocument =
-    SketchMapper(this, grid).document(photo, overBase)
+internal fun Im4Sketch.toDocument(
+    grid: Grid,
+    photo: PhotoRaster?,
+    overBase: Boolean,
+    curves: CurveCache? = mutableMapOf(),
+): RawDocument = SketchMapper(this, grid, curves).document(photo, overBase)
 
-private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid) {
+private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid, private val cache: CurveCache?) {
     private val profile = Profile.Rgb4096
     private val palette = mutableListOf(profile.whiteEntry)
     private val scaleX = grid.width / sketch.width
     private val scaleY = grid.height / sketch.height
     private val scale = max(grid.width, grid.height) / max(sketch.width, sketch.height)
+    private var curveFigures = 0
 
     fun document(photo: PhotoRaster?, overBase: Boolean): RawDocument {
         val background = if (overBase) null else color(sketch.backgroundArgb)
@@ -136,40 +144,27 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
         if (points.size < 3) return segment(points.first(), points.last(), line ?: fill, width)
         if (line == null && fill == null) return null
         val path = RawFigure.Path(RawStyle(fill, line, width), points, stroke.closed)
-        if (stroke.closed || points.size < WAVE_POINTS) return path
-        val wave = wave(path, drawn) ?: return path
-        return if (bitsOf(path, grid.width, grid.height) < bitsOf(wave, grid.width, grid.height)) path else wave
+        return if (stroke.closed || points.size < CURVE_POINTS) path else smoothed(path, stroke, drawn)
     }
 
-    /** The curve from the first point of [path] to its last that stays by every point [drawn], or null. */
-    private fun wave(path: RawFigure.Path, drawn: List<SketchPoint>): RawFigure.Wave? {
-        val start = path.points.first()
-        val end = path.points.last()
-        val from = start.middle()
-        val dx = (end.x - start.x).toFloat()
-        val dy = (end.y - start.y).toFloat()
-        val length = hypot(dx, dy)
-        if (length == 0f) return null
-
-        // Depth is to the right of the direction of travel, which on screen is (-dy, dx).
-        fun offChord(at: SketchPoint) = ((at.x - from.x) * -dy + (at.y - from.y) * dx) / length
-        val deepest = drawn.maxBy { abs(offChord(it)) }
-        val depth = offChord(deepest).roundToInt().coerceIn(-max(grid.width, grid.height), max(grid.width, grid.height))
-        if (depth == 0) return null
-        val control =
-            SketchPoint(from.x + dx / 2 - dy * 2 * depth / length, from.y + dy / 2 + dx * 2 * depth / length)
-        val to = end.middle()
-        val curve =
-            List(CURVE_STEPS + 1) {
-                val t = it.toFloat() / CURVE_STEPS
-                val a = (1 - t) * (1 - t)
-                val b = 2 * t * (1 - t)
-                val c = t * t
-                SketchPoint(a * from.x + b * control.x + c * to.x, a * from.y + b * control.y + c * to.y)
-            }
-        val reach = grid.epsilon + 0.5
-        val follows = drawn.all { at -> curve.zipWithNext().any { distance(at, it.first, it.second) <= reach } }
-        return if (follows) RawFigure.Wave(path.style, start, end, depth, closed = false) else null
+    /** [path] as curves by the points [drawn], when there are some that cost about as little. */
+    private fun smoothed(
+        path: RawFigure.Path,
+        stroke: SketchElement.Stroke,
+        drawn: List<SketchPoint>,
+    ): RawFigure.Styled {
+        val key = CurveKey(stroke, grid.width, grid.height, grid.epsilon)
+        val fitted = cache?.getOrPut(key) { Curves(curvesOf(path.style, drawn, grid) { cell(it.x, it.y) }) }
+        val curves = fitted?.figure ?: return path
+        val figures = if (curves is RawFigure.Group) curves.figures.size + 1 else 1
+        val bits = bitsOf(path, grid.width, grid.height)
+        // A photo gets whatever the drawing leaves, so nothing is spent on looks then.
+        val most = if (sketch.hasPhoto) bits else bits + bits / CURVE_SLACK_SHARE
+        val affordable =
+            curveFigures + figures + MOST_ELEMENT_FIGURES * sketch.elementCount < MAX_FIGURES &&
+                bitsOf(curves, grid.width, grid.height) <= most
+        if (affordable) curveFigures += figures
+        return if (affordable) curves else path
     }
 
     private fun line(line: SketchElement.Line): RawFigure.Styled? {
@@ -341,7 +336,7 @@ private class SketchMapper(private val sketch: Im4Sketch, private val grid: Grid
 }
 
 /** Ramer-Douglas-Peucker: the fewest of [points] whose lines pass within [tolerance] of all the others. */
-private fun thin(points: List<SketchPoint>, tolerance: Double): List<SketchPoint> {
+internal fun thin(points: List<SketchPoint>, tolerance: Double): List<SketchPoint> {
     if (points.size < 3) return points
     val kept = BooleanArray(points.size)
     kept[0] = true
@@ -369,7 +364,7 @@ private fun thin(points: List<SketchPoint>, tolerance: Double): List<SketchPoint
 }
 
 /** From [at] to the nearest point of the segment from [a] to [b]. */
-private fun distance(at: SketchPoint, a: SketchPoint, b: SketchPoint): Float {
+internal fun distance(at: SketchPoint, a: SketchPoint, b: SketchPoint): Float {
     val dx = b.x - a.x
     val dy = b.y - a.y
     val squared = dx * dx + dy * dy
